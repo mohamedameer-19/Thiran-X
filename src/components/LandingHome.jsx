@@ -306,7 +306,7 @@ export default function LandingHome({
                     type="button"
                     onClick={onLogout}
                     title="Logout"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-white/22 text-slate-700 backdrop-blur-md transition-colors hover:border-red-300 hover:bg-white/40 hover:text-red-500"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-transparent text-slate-700 backdrop-blur-[2px] transition-colors hover:border-red-300 hover:bg-white/15 hover:text-red-500"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
@@ -334,7 +334,7 @@ export default function LandingHome({
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label="Toggle navigation menu"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-white/22 text-[#0F172A] backdrop-blur-md md:hidden"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-transparent text-[#0F172A] backdrop-blur-[2px] md:hidden"
               >
                 {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
@@ -342,7 +342,7 @@ export default function LandingHome({
           </div>
 
           {mobileMenuOpen && (
-            <div className="mt-2 rounded-3xl border border-white/55 bg-white/25 p-4 shadow-xl backdrop-blur-2xl md:hidden">
+            <div className="mt-2 rounded-3xl border border-white/50 bg-white/10 p-4 shadow-lg backdrop-blur-lg md:hidden">
               <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#0F172A]">
                 {[
                   { id: 'jobs', label: 'Jobs' },
@@ -358,7 +358,7 @@ export default function LandingHome({
                       onNavigate(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`rounded-xl border border-white/45 bg-white/20 px-3 py-2.5 text-left backdrop-blur-md hover:bg-white/38 ${
+                    className={`rounded-xl border border-white/45 bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-white/15 ${
                       item.id === 'about' ? 'col-span-2' : ''
                     }`}
                   >
@@ -367,14 +367,14 @@ export default function LandingHome({
                 ))}
               </div>
               {!session && (
-                <div className="mt-3 flex gap-2 border-t border-white/50 pt-3">
+                <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
                   <button
                     type="button"
                     onClick={() => {
                       onNavigate('login');
                       setMobileMenuOpen(false);
                     }}
-                    className="flex-1 rounded-full border border-white/55 bg-white/22 py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-md hover:bg-white/38"
+                    className="flex-1 rounded-full border border-white/55 bg-transparent py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white/15"
                   >
                     Log in
                   </button>
@@ -400,7 +400,7 @@ export default function LandingHome({
           <button
             type="button"
             onClick={() => onNavigate('jobs')}
-            className="hero-float-a pointer-events-auto absolute top-[12.2%] left-[50.5%] z-20 w-[212px] rotate-[6deg] cursor-pointer rounded-2xl border border-white/55 bg-white/22 p-3.5 text-left shadow-[0_18px_40px_-14px_rgba(79,70,229,0.2)] backdrop-blur-xl transition-all hover:scale-[1.03] hover:bg-white/38"
+            className="hero-float-a pointer-events-auto absolute top-[12.2%] left-[50.5%] z-20 w-[212px] rotate-[6deg] cursor-pointer rounded-2xl border border-white/50 bg-transparent p-3.5 text-left shadow-[0_14px_32px_-16px_rgba(79,70,229,0.16)] backdrop-blur-[4px] transition-all hover:scale-[1.03] hover:bg-white/15"
           >
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white shadow-sm">
@@ -411,7 +411,7 @@ export default function LandingHome({
                 <p className="text-[11px] font-medium text-[#475569]">Loading...</p>
               </div>
             </div>
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/45">
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/35">
               <div className="h-full w-[62%] rounded-full bg-gradient-to-r from-[#C026D3] via-[#7C3AED] to-[#2563EB] shadow-[0_0_10px_rgba(124,58,237,0.45)]" />
             </div>
           </button>
@@ -430,7 +430,7 @@ export default function LandingHome({
           <button
             type="button"
             onClick={() => onNavigate('career-tools')}
-            className="hero-float-b pointer-events-auto absolute top-[21.5%] right-[2.2%] z-20 flex w-[166px] -rotate-[12deg] cursor-pointer items-center gap-2.5 rounded-2xl border border-white/55 bg-white/22 px-3.5 py-3 text-left shadow-[0_18px_40px_-14px_rgba(79,70,229,0.2)] backdrop-blur-xl transition-all hover:scale-[1.04] hover:bg-white/38"
+            className="hero-float-b pointer-events-auto absolute top-[21.5%] right-[2.2%] z-20 flex w-[166px] -rotate-[12deg] cursor-pointer items-center gap-2.5 rounded-2xl border border-white/50 bg-transparent px-3.5 py-3 text-left shadow-[0_14px_32px_-16px_rgba(79,70,229,0.16)] backdrop-blur-[4px] transition-all hover:scale-[1.04] hover:bg-white/15"
           >
             <BarChart3 className="h-6 w-6 shrink-0 text-[#4F46E5]" />
             <div className="leading-tight">
@@ -443,7 +443,7 @@ export default function LandingHome({
           <button
             type="button"
             onClick={() => onNavigate('internships')}
-            className="hero-float-a pointer-events-auto absolute top-[49.5%] right-[3%] z-20 flex w-[176px] rotate-[4deg] cursor-pointer items-center gap-2.5 rounded-2xl border border-white/55 bg-white/22 px-4 py-3 text-left shadow-[0_18px_40px_-14px_rgba(79,70,229,0.2)] backdrop-blur-xl transition-all hover:scale-[1.04] hover:bg-white/38"
+            className="hero-float-a pointer-events-auto absolute top-[49.5%] right-[3%] z-20 flex w-[176px] rotate-[4deg] cursor-pointer items-center gap-2.5 rounded-2xl border border-white/50 bg-transparent px-4 py-3 text-left shadow-[0_14px_32px_-16px_rgba(79,70,229,0.16)] backdrop-blur-[4px] transition-all hover:scale-[1.04] hover:bg-white/15"
           >
             <Star className="h-6 w-6 shrink-0 fill-[#FACC15] text-[#F59E0B] drop-shadow-xs" />
             <div className="leading-tight">
@@ -483,7 +483,7 @@ export default function LandingHome({
 
         {/* 2. LEFT HERO CONTENT */}
         <section className="relative z-20 px-5 pt-7 pb-6 sm:px-8 lg:absolute lg:top-[12%] lg:left-[4.5%] lg:w-[44%] lg:p-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/55 bg-white/22 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-[#334155] shadow-[0_10px_24px_-10px_rgba(79,70,229,0.16)] backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/55 bg-transparent px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-[#334155] backdrop-blur-[2px]">
             <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
               <path
                 d="M10 1.5 L11.9 7.4 L17.8 9.2 L11.9 11 L10 17 L8.1 11 L2.2 9.2 L8.1 7.4 Z"
@@ -587,7 +587,7 @@ export default function LandingHome({
             <button
               type="button"
               onClick={() => setHowItWorksOpen(true)}
-              className="btn-press inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-white/55 bg-white/18 px-5 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_8px_20px_-8px_rgba(15,23,42,0.1)] backdrop-blur-md transition-colors hover:bg-white/36 sm:w-auto"
+              className="btn-press inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-white/60 bg-transparent px-5 py-3 text-sm font-semibold text-[#0F172A] backdrop-blur-[2px] transition-colors hover:border-indigo-300/80 hover:bg-white/15 sm:w-auto"
             >
               <Play className="h-3.5 w-3.5 fill-[#4F46E5] text-[#4F46E5]" />
               How it works
@@ -619,7 +619,7 @@ export default function LandingHome({
 
         {/* Mobile / Tablet 3D Artwork Preview with Live Floating Glass Cards */}
         <div className="px-4 pb-6 sm:px-6 lg:hidden">
-          <div className="relative overflow-hidden rounded-3xl border border-white/55 bg-white/22 shadow-[0_18px_40px_-14px_rgba(79,70,229,0.18)] backdrop-blur-md">
+          <div className="relative overflow-hidden rounded-3xl border border-white/50 bg-transparent shadow-[0_14px_32px_-16px_rgba(79,70,229,0.14)]">
             <img
               src="/images/linen-hero-portal.webp"
               alt="Young runner entering glowing THIRAN X futuristic city portal"
@@ -629,7 +629,7 @@ export default function LandingHome({
             <button
               type="button"
               onClick={() => onNavigate('jobs')}
-              className="hero-float-a absolute top-3 left-3 flex items-center gap-2 rounded-2xl border border-white/55 bg-white/25 px-3 py-2 text-left shadow-md backdrop-blur-md hover:bg-white/40"
+              className="hero-float-a absolute top-3 left-3 flex items-center gap-2 rounded-2xl border border-white/55 bg-transparent px-3 py-2 text-left backdrop-blur-[4px] hover:bg-white/15"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white">
                 <Briefcase className="h-3.5 w-3.5" />
@@ -642,7 +642,7 @@ export default function LandingHome({
             <button
               type="button"
               onClick={() => onNavigate('career-tools')}
-              className="hero-float-b absolute top-3 right-3 flex items-center gap-2 rounded-2xl border border-white/55 bg-white/25 px-3 py-2 text-left shadow-md backdrop-blur-md hover:bg-white/40"
+              className="hero-float-b absolute top-3 right-3 flex items-center gap-2 rounded-2xl border border-white/55 bg-transparent px-3 py-2 text-left backdrop-blur-[4px] hover:bg-white/15"
             >
               <BarChart3 className="h-4 w-4 text-[#4F46E5]" />
               <div className="leading-tight">
@@ -653,7 +653,7 @@ export default function LandingHome({
             <button
               type="button"
               onClick={() => onNavigate('internships')}
-              className="hero-float-a absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full border border-white/55 bg-white/25 px-3 py-1.5 text-left shadow-md backdrop-blur-md hover:bg-white/40"
+              className="hero-float-a absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full border border-white/55 bg-transparent px-3 py-1.5 text-left backdrop-blur-[4px] hover:bg-white/15"
             >
               <Star className="h-3.5 w-3.5 fill-[#FACC15] text-[#F59E0B]" />
               <span className="font-display text-[11px] font-bold text-[#0F172A]">
@@ -667,11 +667,11 @@ export default function LandingHome({
         <div className="relative z-30 px-4 pb-5 sm:px-6 lg:absolute lg:right-[3.6%] lg:bottom-[8.5%] lg:left-[3.6%] lg:p-0">
           <form
             onSubmit={handleHeroSearch}
-            className="rounded-[26px] border border-white/55 bg-white/22 px-4 py-3.5 shadow-[0_22px_50px_-14px_rgba(79,70,229,0.18)] backdrop-blur-xl sm:px-6"
+            className="rounded-[26px] border border-white/55 bg-transparent px-4 py-3.5 shadow-[0_18px_40px_-18px_rgba(79,70,229,0.16)] backdrop-blur-[4px] sm:px-6"
           >
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.28fr_1.05fr_1.35fr_auto] lg:items-center lg:gap-0">
               <label className="flex cursor-text items-center gap-3.5 lg:pr-5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/28 text-[#6D28D9] backdrop-blur-md">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/55 bg-transparent text-[#6D28D9]">
                   <Briefcase className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -688,8 +688,8 @@ export default function LandingHome({
                 </div>
               </label>
 
-              <label className="flex cursor-text items-center gap-3.5 lg:border-l lg:border-white/50 lg:px-6">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/28 text-[#6D28D9] backdrop-blur-md">
+              <label className="flex cursor-text items-center gap-3.5 lg:border-l lg:border-white/45 lg:px-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/55 bg-transparent text-[#6D28D9]">
                   <MapPin className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -706,8 +706,8 @@ export default function LandingHome({
                 </div>
               </label>
 
-              <div className="flex items-center gap-3.5 lg:border-l lg:border-white/50 lg:px-6">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/28 text-[#6D28D9] backdrop-blur-md">
+              <div className="flex items-center gap-3.5 lg:border-l lg:border-white/45 lg:px-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/55 bg-transparent text-[#6D28D9]">
                   <SlidersHorizontal className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -725,7 +725,7 @@ export default function LandingHome({
                           className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all ${
                             active
                               ? 'bg-gradient-to-r from-[#7C3AED] via-[#5B3DF5] to-[#2563EB] text-white shadow-[0_6px_16px_-4px_rgba(79,70,229,0.5)]'
-                              : 'border border-white/55 bg-white/18 text-[#1E293B] backdrop-blur-md hover:border-indigo-300/80 hover:bg-white/36'
+                              : 'border border-white/55 bg-transparent text-[#1E293B] hover:border-indigo-400/80 hover:bg-white/15'
                           }`}
                         >
                           <Icon className="h-3 w-3" />
@@ -773,7 +773,7 @@ export default function LandingHome({
               <button
                 type="button"
                 onClick={() => onNavigate('jobs')}
-                className="btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-transparent px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-indigo-400/70 hover:bg-white/15 hover:text-[#4F46E5]"
               >
                 View all jobs <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -783,7 +783,7 @@ export default function LandingHome({
                 <article
                   key={job.job_id}
                   onClick={() => onOpenOpportunity?.(job)}
-                  className="card-interactive flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-white/50 bg-white/18 p-5 shadow-[0_12px_28px_-16px_rgba(79,70,229,0.14)] backdrop-blur-xl hover:bg-white/34"
+                  className="card-interactive flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[3px] hover:border-indigo-300/70 hover:bg-white/12"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -809,7 +809,7 @@ export default function LandingHome({
                       {(job.skills_required || []).slice(0, 3).map((sk) => (
                         <span
                           key={sk}
-                          className="rounded-lg border border-white/45 bg-white/30 px-2 py-0.5 text-[11px] font-medium text-[#3730A3]"
+                          className="rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 text-[11px] font-medium text-[#3730A3]"
                         >
                           {sk}
                         </span>
@@ -840,7 +840,7 @@ export default function LandingHome({
               <button
                 type="button"
                 onClick={() => onNavigate('internships')}
-                className="btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-transparent px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-indigo-400/70 hover:bg-white/15 hover:text-[#4F46E5]"
               >
                 View all internships <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -850,7 +850,7 @@ export default function LandingHome({
                 <article
                   key={intern.job_id}
                   onClick={() => onOpenOpportunity?.(intern)}
-                  className="card-interactive flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-white/50 bg-white/18 p-5 shadow-[0_12px_28px_-16px_rgba(79,70,229,0.14)] backdrop-blur-xl hover:bg-white/34"
+                  className="card-interactive flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[3px] hover:border-indigo-300/70 hover:bg-white/12"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -876,7 +876,7 @@ export default function LandingHome({
                       {(intern.skills_required || []).slice(0, 3).map((sk) => (
                         <span
                           key={sk}
-                          className="rounded-lg border border-white/45 bg-white/30 px-2 py-0.5 text-[11px] font-medium text-[#3730A3]"
+                          className="rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 text-[11px] font-medium text-[#3730A3]"
                         >
                           {sk}
                         </span>
@@ -906,7 +906,7 @@ export default function LandingHome({
               <button
                 type="button"
                 onClick={() => onNavigate('companies')}
-                className="btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-transparent px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-indigo-400/70 hover:bg-white/15 hover:text-[#4F46E5]"
               >
                 View all companies <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -924,7 +924,7 @@ export default function LandingHome({
                     key={c.company_id}
                     type="button"
                     onClick={() => onOpenCompany?.(c.company_id)}
-                    className="card-interactive flex h-full flex-col justify-between rounded-2xl border border-white/50 bg-white/18 p-5 text-left shadow-[0_12px_28px_-16px_rgba(79,70,229,0.14)] backdrop-blur-xl hover:bg-white/34"
+                    className="card-interactive flex h-full flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 text-left shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[3px] hover:border-indigo-300/70 hover:bg-white/12"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -970,7 +970,7 @@ export default function LandingHome({
             <button
               type="button"
               onClick={() => onNavigate('career-tools')}
-              className="btn-secondary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-transparent px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-indigo-400/70 hover:bg-white/15 hover:text-[#4F46E5]"
             >
               Explore Tools <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -1006,7 +1006,7 @@ export default function LandingHome({
                 key={title}
                 type="button"
                 onClick={action}
-                className="card-interactive flex h-full flex-col justify-between rounded-2xl border border-white/50 bg-white/18 p-5 text-left shadow-[0_12px_28px_-16px_rgba(79,70,229,0.14)] backdrop-blur-xl hover:bg-white/34"
+                className="card-interactive flex h-full flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 text-left shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[3px] hover:border-indigo-300/70 hover:bg-white/12"
               >
                 <div className="space-y-2.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white shadow-xs">
@@ -1035,11 +1035,11 @@ export default function LandingHome({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl border border-white/90 bg-white p-6 text-[#0F172A] shadow-2xl sm:p-8"
+            className="w-full max-w-2xl rounded-3xl border border-white/70 bg-white/65 p-6 text-[#0F172A] shadow-2xl backdrop-blur-2xl sm:p-8"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-transparent px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
                   <Sparkles className="h-3.5 w-3.5" /> THIRAN X Platform Guide
                 </span>
                 <h2 className="mt-2 font-display text-2xl font-extrabold text-[#0F172A]">
@@ -1050,7 +1050,7 @@ export default function LandingHome({
                 type="button"
                 onClick={() => setHowItWorksOpen(false)}
                 aria-label="Close guide"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-transparent text-slate-700 hover:bg-white/30"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1085,7 +1085,7 @@ export default function LandingHome({
               ].map(({ step, title, desc, icon: Icon }) => (
                 <div
                   key={step}
-                  className="rounded-2xl border border-slate-200 bg-[#F8F9FF] p-4"
+                  className="rounded-2xl border border-white/60 bg-white/25 p-4 backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between text-[11px] font-bold text-indigo-600">
                     <span>{step}</span>
@@ -1106,9 +1106,9 @@ export default function LandingHome({
                   setHowItWorksOpen(false);
                   onNavigate('career-tools');
                 }}
-                className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
+                className="rounded-full border border-white/70 bg-transparent px-5 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-white/30"
               >
-                Open Career Tools
+                Explore Tools
               </button>
               <button
                 type="button"
