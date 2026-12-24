@@ -475,6 +475,9 @@ export function StudentHomepage({
             <img
               src="/images/hero-talent.jpg"
               alt="Candidate readiness"
+              loading="eager"
+              decoding="sync"
+              fetchpriority="high"
               className="h-20 w-20 shrink-0 rounded-2xl border border-[var(--border-color)] object-cover object-top"
             />
             <div className="min-w-0 flex-1">

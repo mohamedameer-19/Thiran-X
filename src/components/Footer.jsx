@@ -3,7 +3,7 @@ import { ArrowUpRight, Github, Globe, Linkedin, Twitter } from 'lucide-react';
 
 export default function Footer({ onNavigate, companiesCount, activeRolesCount }) {
   return (
-    <footer className="mt-10 border-t border-white/55 bg-white/22 backdrop-blur-xl">
+    <footer className="mt-10 border-t border-white/45 bg-transparent backdrop-blur-sm">
       <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
@@ -29,10 +29,10 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
               Verified job and internship portal connecting students, freshers, and companies with transparent stipends, smart eligibility matching, and real-time hiring tracking.
             </p>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#334155]">
-              <span className="rounded-full border border-white/60 bg-white/28 px-3 py-1 backdrop-blur-md">
+              <span className="rounded-full border border-white/55 bg-transparent px-3 py-1 backdrop-blur-sm">
                 {companiesCount} Verified Employers
               </span>
-              <span className="rounded-full border border-white/60 bg-white/28 px-3 py-1 backdrop-blur-md">
+              <span className="rounded-full border border-white/55 bg-transparent px-3 py-1 backdrop-blur-sm">
                 {activeRolesCount} Active Roles
               </span>
             </div>
@@ -98,7 +98,7 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
               <button
                 type="button"
                 onClick={() => onNavigate('login')}
-                className="inline-flex h-9 items-center rounded-full border border-white/60 bg-white/26 px-4 text-xs font-semibold text-[#0F172A] backdrop-blur-md transition-colors hover:border-indigo-400 hover:bg-white/46 hover:text-[#4F46E5]"
+                className="inline-flex h-9 items-center rounded-full border border-white/55 bg-transparent px-4 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:border-indigo-400 hover:bg-white/15 hover:text-[#4F46E5]"
               >
                 Portal Login
               </button>
@@ -124,7 +124,7 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
                   rel="noreferrer"
                   aria-label={label}
                   title={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-white/26 text-[#475569] backdrop-blur-md transition-colors hover:border-indigo-300 hover:bg-white/46 hover:text-[#4F46E5]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-transparent text-[#475569] backdrop-blur-sm transition-colors hover:border-indigo-300 hover:bg-white/15 hover:text-[#4F46E5]"
                 >
                   <Icon className="h-4 w-4" />
                 </a>

@@ -793,10 +793,10 @@ export function CareerToolsPage({ onNavigate, session }) {
         {bentoFeatures.map(({ icon: Icon, title, tag, desc, target, span, highlight, ring }) => (
           <div
             key={title}
-            className={`card-interactive flex h-full flex-col justify-between rounded-3xl border p-6 backdrop-blur-xl transition-colors hover:border-[var(--accent)] hover:bg-white/45 ${span} ${
+            className={`card-interactive flex h-full flex-col justify-between rounded-3xl border p-6 backdrop-blur-[6px] transition-colors hover:border-[var(--accent)] hover:bg-white/14 ${span} ${
               highlight
-                ? 'border-indigo-200/70 bg-white/30'
-                : 'border-white/60 bg-white/24'
+                ? 'border-indigo-300/60 bg-white/6'
+                : 'border-white/52 bg-transparent'
             }`}
           >
             <div>
@@ -804,7 +804,7 @@ export function CareerToolsPage({ onNavigate, session }) {
                 <div className={`flex h-11 w-11 items-center justify-center rounded-full border ${ring}`}>
                   <Icon className="h-5 w-5" />
                 </div>
-                <span className="rounded-full border border-white/65 bg-white/35 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <span className="rounded-full border border-white/55 bg-transparent px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   {tag}
                 </span>
               </div>

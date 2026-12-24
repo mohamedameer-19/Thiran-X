@@ -105,10 +105,10 @@ export default function Navbar({
               onClick={() => setSearchOpen((prev) => !prev)}
               aria-label="Quick search opportunities"
               title="Quick Search"
-              className={`btn-press flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors ${
+              className={`btn-press flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
                 searchOpen
-                  ? 'border-indigo-300/80 bg-indigo-500/18 text-indigo-700'
-                  : 'border-white/55 bg-white/22 text-slate-700 hover:border-indigo-300/70 hover:bg-white/40 hover:text-indigo-700'
+                  ? 'border-indigo-300/80 bg-indigo-500/14 text-indigo-700'
+                  : 'border-white/55 bg-transparent text-slate-700 hover:border-indigo-300/70 hover:bg-white/15 hover:text-indigo-700'
               }`}
             >
               {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
@@ -128,7 +128,7 @@ export default function Navbar({
                   type="button"
                   onClick={onLogout}
                   title="Logout"
-                  className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-white/22 text-slate-700 backdrop-blur-md transition-colors hover:border-red-300 hover:bg-white/40 hover:text-red-500"
+                  className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-transparent text-slate-700 backdrop-blur-sm transition-colors hover:border-red-300 hover:bg-white/15 hover:text-red-500"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -156,7 +156,7 @@ export default function Navbar({
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle mobile menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-white/22 text-[#0F172A] backdrop-blur-md md:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-transparent text-[#0F172A] backdrop-blur-sm md:hidden"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -167,7 +167,7 @@ export default function Navbar({
         {searchOpen && (
           <form
             onSubmit={handleQuickSubmit}
-            className="mx-auto mt-2 flex max-w-2xl items-center gap-2 rounded-full border border-white/60 bg-white/30 p-1.5 pl-4 shadow-[0_16px_38px_-14px_rgba(79,70,229,0.22)] backdrop-blur-xl"
+            className="mx-auto mt-2 flex max-w-2xl items-center gap-2 rounded-full border border-white/55 bg-white/10 p-1.5 pl-4 shadow-[0_14px_34px_-14px_rgba(79,70,229,0.18)] backdrop-blur-md"
           >
             <Search className="h-4 w-4 shrink-0 text-indigo-600" />
             <input
@@ -189,7 +189,7 @@ export default function Navbar({
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="mt-2 rounded-3xl border border-white/65 bg-white/45 p-4 shadow-xl backdrop-blur-2xl md:hidden">
+          <div className="mt-2 rounded-3xl border border-white/55 bg-white/14 p-4 shadow-xl backdrop-blur-xl md:hidden">
             <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#0F172A]">
               {NAV_LINKS.map((link) => (
                 <button
@@ -199,10 +199,10 @@ export default function Navbar({
                     onNavigate(link.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`rounded-xl px-3 py-2.5 text-left transition-colors ${
+                  className={`rounded-xl border border-white/45 px-3 py-2.5 text-left transition-colors ${
                     link.match.includes(currentPage)
-                      ? 'bg-indigo-500/18 text-indigo-800'
-                      : 'bg-white/30 text-[#0F172A] hover:bg-white/50'
+                      ? 'bg-indigo-500/16 text-indigo-800'
+                      : 'bg-transparent text-[#0F172A] hover:bg-white/15'
                   }`}
                 >
                   {link.label}
@@ -210,7 +210,7 @@ export default function Navbar({
               ))}
             </div>
             {session ? (
-              <div className="mt-3 flex gap-2 border-t border-slate-200 pt-3">
+              <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
                 <button
                   type="button"
                   onClick={goDashboard}
@@ -224,20 +224,20 @@ export default function Navbar({
                     onLogout();
                     setMobileMenuOpen(false);
                   }}
-                  className="rounded-full border border-white/60 bg-white/35 px-4 py-2 text-xs font-semibold text-slate-800 backdrop-blur-md"
+                  className="rounded-full border border-white/55 bg-transparent px-4 py-2 text-xs font-semibold text-slate-800 backdrop-blur-sm hover:bg-white/15"
                 >
                   Logout
                 </button>
               </div>
             ) : (
-              <div className="mt-3 flex gap-2 border-t border-white/50 pt-3">
+              <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     onNavigate('login');
                     setMobileMenuOpen(false);
                   }}
-                  className="flex-1 rounded-full border border-white/60 bg-white/35 py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-md"
+                  className="flex-1 rounded-full border border-white/55 bg-transparent py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-sm hover:bg-white/15"
                 >
                   Log in
                 </button>

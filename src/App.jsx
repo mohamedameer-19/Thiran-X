@@ -130,31 +130,47 @@ class PageErrorBoundary extends React.Component {
   }
 }
 
+const PRELOAD_ASSETS = [
+  '/images/linen-hero-portal.webp',
+  '/images/hd-jobs-scene.webp',
+  '/images/hd-internships-girl-scene.jpg',
+  '/images/hd-companies-skyline.jpg',
+  '/images/hero-talent.jpg',
+  '/images/linen-avatar-1.webp',
+  '/images/linen-avatar-2.webp',
+  '/images/linen-avatar-3.webp',
+  '/images/linen-avatar-4.webp',
+];
+
+function warmAllImages() {
+  if (typeof window === 'undefined') return;
+  if (!window.__thiranxPreloadedImages) {
+    window.__thiranxPreloadedImages = {};
+  }
+  PRELOAD_ASSETS.forEach((src) => {
+    if (window.__thiranxPreloadedImages[src]) return;
+    const img = new Image();
+    img.loading = 'eager';
+    img.decoding = 'sync';
+    img.fetchPriority = 'high';
+    img.src = src;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+    window.__thiranxPreloadedImages[src] = img;
+  });
+}
+
+// Start fetching & decoding immediately on module load before first render
+warmAllImages();
+
 export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [animatePage, setAnimatePage] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', 'light');
-    // Preload and decode all hero & avatar images immediately so tabs display with zero delay
-    const assets = [
-      '/images/linen-hero-portal.webp',
-      '/images/hd-jobs-scene.webp',
-      '/images/hd-internships-girl-scene.jpg',
-      '/images/hd-companies-skyline.jpg',
-      '/images/linen-avatar-1.webp',
-      '/images/linen-avatar-2.webp',
-      '/images/linen-avatar-3.webp',
-      '/images/linen-avatar-4.webp',
-    ];
-    assets.forEach((src) => {
-      const img = new Image();
-      img.decoding = 'sync';
-      img.src = src;
-      if (typeof img.decode === 'function') {
-        img.decode().catch(() => {});
-      }
-    });
+    warmAllImages();
   }, []);
 
   // Auth & Persistent Portal Database
@@ -766,10 +782,32 @@ export default function App() {
     </div>
   );
 
+  // Keeps decoded GPU image bitmaps permanently warm across all tabs (zero pop-in delay)
+  const imageWarmupNode = (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed top-0 left-0 h-px w-px overflow-hidden opacity-[0.002]"
+    >
+      {PRELOAD_ASSETS.map((src) => (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          loading="eager"
+          decoding="sync"
+          fetchpriority="high"
+          width="1"
+          height="1"
+        />
+      ))}
+    </div>
+  );
+
   // Dedicated Role Dashboards (Full-screen Sidebar PortalLayout)
   if (page === 'student-portal' && session?.role === 'student' && activeStudent) {
     return (
       <>
+        {imageWarmupNode}
         {showIntro && (
           <WelcomeSplash
             onSelectTarget={(target) => {
@@ -804,6 +842,7 @@ export default function App() {
   if (page === 'recruiter-portal' && session?.role === 'recruiter') {
     return (
       <>
+        {imageWarmupNode}
         {showIntro && (
           <WelcomeSplash
             onSelectTarget={(target) => {
@@ -838,6 +877,7 @@ export default function App() {
   if (page === 'admin-portal' && session?.role === 'admin') {
     return (
       <>
+        {imageWarmupNode}
         {showIntro && (
           <WelcomeSplash
             onSelectTarget={(target) => {
@@ -880,6 +920,7 @@ export default function App() {
   if (page === 'home') {
     return (
       <>
+        {imageWarmupNode}
         {showIntro && (
           <WelcomeSplash
             key="welcome-splash"
@@ -891,7 +932,7 @@ export default function App() {
             }}
           />
         )}
-        <div key="home" className={animatePage ? 'page-transition min-h-screen bg-[#ECEEFE] text-[#0F172A]' : 'min-h-screen bg-[#ECEEFE] text-[#0F172A]'}>
+        <div key="home" className={animatePage ? 'page-transition min-h-screen bg-transparent text-[#0F172A]' : 'min-h-screen bg-transparent text-[#0F172A]'}>
           <PageErrorBoundary resetKey={page} onRecover={() => navigate('home')}>
             <HomePage
               student={activeStudent}
@@ -919,6 +960,7 @@ export default function App() {
   // Public Website Shell (Consistent Header + Content; Footer only on About Us)
   return (
     <>
+      {imageWarmupNode}
       {showIntro && (
         <WelcomeSplash
           key="welcome-splash"

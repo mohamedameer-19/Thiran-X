@@ -11,14 +11,14 @@
     --font-serif-editorial: 'Lora', Georgia, serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    /* THIRANX Luminous Pastel Lavender + Transparent Frosted Glass Theme */
-    --bg-main: #eef0fd;
-    --bg-secondary: rgba(255, 255, 255, 0.22);
-    --bg-header: rgba(255, 255, 255, 0.18);
-    --bg-card: rgba(255, 255, 255, 0.34);
-    --bg-card-hover: rgba(255, 255, 255, 0.5);
-    --bg-input: rgba(255, 255, 255, 0.28);
-    --border-color: rgba(255, 255, 255, 0.6);
+    /* THIRANX Luminous Pastel Lavender + Clear Transparent Glass Theme */
+    --bg-main: transparent;
+    --bg-secondary: rgba(255, 255, 255, 0.06);
+    --bg-header: rgba(255, 255, 255, 0.04);
+    --bg-card: rgba(255, 255, 255, 0.08);
+    --bg-card-hover: rgba(255, 255, 255, 0.16);
+    --bg-input: rgba(255, 255, 255, 0.07);
+    --border-color: rgba(255, 255, 255, 0.52);
 
     --accent: #4f46e5;
     --accent-cyan: #06b6d4;
@@ -27,36 +27,36 @@
     --accent-hover: #4338ca;
     --accent-ink: #ffffff;
     --accent-text: #5b21b6;
-    --accent-soft-bg: rgba(124, 58, 237, 0.1);
+    --accent-soft-bg: rgba(124, 58, 237, 0.08);
     --accent-soft-border: rgba(124, 58, 237, 0.24);
     --accent-soft-text: #5b21b6;
     --accent-gradient: linear-gradient(110deg, #7c3aed 0%, #4f46e5 52%, #0ea5e9 100%);
     --accent-gradient-hover: linear-gradient(110deg, #6d28d9 0%, #4338ca 52%, #0284c7 100%);
 
     --text-main: #0f172a;
-    --text-secondary: #475569;
+    --text-secondary: #334155;
 
-    /* Semantic Status Tokens (Crisp Light Contrast) */
-    --badge-emerald-bg: #ecfdf5;
+    /* Semantic Status Tokens (Translucent Glass Contrast) */
+    --badge-emerald-bg: rgba(16, 185, 129, 0.12);
     --badge-emerald-text: #047857;
-    --badge-emerald-border: #a7f3d0;
+    --badge-emerald-border: rgba(16, 185, 129, 0.34);
 
-    --badge-amber-bg: #fffbeb;
+    --badge-amber-bg: rgba(245, 158, 11, 0.12);
     --badge-amber-text: #b45309;
-    --badge-amber-border: #fde68a;
+    --badge-amber-border: rgba(245, 158, 11, 0.34);
 
-    --badge-red-bg: #fff1f2;
+    --badge-red-bg: rgba(244, 63, 94, 0.12);
     --badge-red-text: #be123c;
-    --badge-red-border: #fecdd3;
+    --badge-red-border: rgba(244, 63, 94, 0.34);
 
-    --badge-sky-bg: #eff6ff;
-    --badge-sky-text: #1d4ed8;
-    --badge-sky-border: #bfdbfe;
+    --badge-sky-bg: rgba(14, 165, 233, 0.12);
+    --badge-sky-text: #0369a1;
+    --badge-sky-border: rgba(14, 165, 233, 0.34);
 
-    --toast-bg: #1e1b4b;
+    --toast-bg: rgba(30, 27, 75, 0.88);
     --toast-text: #f8fafc;
     --modal-backdrop: rgba(15, 23, 42, 0.48);
-    --card-hover-shadow: 0 18px 36px -14px rgba(79, 70, 229, 0.22), 0 0 0 1px rgba(124, 58, 237, 0.26);
+    --card-hover-shadow: 0 18px 36px -14px rgba(79, 70, 229, 0.18), 0 0 0 1px rgba(124, 58, 237, 0.24);
     --scrollbar-thumb: #c7d2fe;
     --scrollbar-thumb-hover: #818cf8;
 
@@ -137,55 +137,53 @@
 /* Pastel Frosted Glass Cards, Search Docks & Controls */
 @layer components {
   .glass-panel {
-    border: 1px solid rgba(255, 255, 255, 0.62);
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.38) 0%, rgba(246, 247, 255, 0.24) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.54);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
     box-shadow:
-      0 18px 42px -18px rgba(79, 70, 229, 0.18),
-      0 4px 12px -4px rgba(15, 23, 42, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+      0 14px 36px -18px rgba(79, 70, 229, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .glow-search-dock {
-    border: 1px solid rgba(255, 255, 255, 0.64);
-    background: rgba(255, 255, 255, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.54);
+    background: rgba(255, 255, 255, 0.06);
     box-shadow:
-      0 20px 46px -16px rgba(79, 70, 229, 0.2),
-      0 6px 18px -8px rgba(15, 23, 42, 0.05),
-      inset 0 1px 0 rgba(255, 255, 255, 0.76);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+      0 16px 40px -18px rgba(79, 70, 229, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.46);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .neon-field {
-    border: 1px solid rgba(255, 255, 255, 0.62);
-    background: rgba(255, 255, 255, 0.28);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.52);
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
   }
 
   .neon-field:focus-within {
     border-color: #7c3aed;
-    background: rgba(255, 255, 255, 0.56);
-    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+    background: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
   }
 
   .neon-pill {
-    border: 1px solid rgba(255, 255, 255, 0.62);
-    background: rgba(255, 255, 255, 0.22);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    color: #1e293b;
-    box-shadow: 0 6px 18px -8px rgba(79, 70, 229, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.54);
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    color: #0f172a;
+    box-shadow: 0 4px 14px -8px rgba(79, 70, 229, 0.14);
     transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease, transform 150ms var(--ease-out-expo);
   }
 
   .neon-pill:hover {
     border-color: rgba(124, 58, 237, 0.45);
-    background: rgba(255, 255, 255, 0.42);
-    box-shadow: 0 10px 22px -8px rgba(79, 70, 229, 0.24);
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 10px 22px -8px rgba(79, 70, 229, 0.2);
   }
 
   .btn-accent,
@@ -210,38 +208,38 @@
   }
 
   .btn-secondary {
-    border: 1px solid rgba(255, 255, 255, 0.65);
-    background: rgba(255, 255, 255, 0.26);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     color: #0f172a;
-    box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.1);
+    box-shadow: 0 4px 12px -8px rgba(15, 23, 42, 0.08);
     transition: transform 150ms var(--ease-out-expo), border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
   }
 
   .btn-secondary:hover:not(:disabled) {
     border-color: rgba(124, 58, 237, 0.45);
-    background: rgba(255, 255, 255, 0.48);
+    background: rgba(255, 255, 255, 0.18);
     color: #4f46e5;
   }
 
   .neon-card {
-    border: 1px solid rgba(255, 255, 255, 0.65);
-    background: rgba(255, 255, 255, 0.34);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.54);
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     box-shadow:
-      0 14px 32px -18px rgba(79, 70, 229, 0.16),
-      0 2px 6px -2px rgba(15, 23, 42, 0.04);
+      0 12px 28px -18px rgba(79, 70, 229, 0.14),
+      0 2px 6px -2px rgba(15, 23, 42, 0.03);
     transition: transform 180ms var(--ease-out-expo), border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
   }
 
   .neon-card:hover {
     border-color: rgba(124, 58, 237, 0.34);
-    background: rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.18);
     box-shadow:
-      0 20px 38px -16px rgba(79, 70, 229, 0.22),
-      0 4px 12px -4px rgba(15, 23, 42, 0.06);
+      0 18px 34px -16px rgba(79, 70, 229, 0.2),
+      0 4px 12px -4px rgba(15, 23, 42, 0.05);
   }
 }
 
@@ -302,8 +300,8 @@
 
 @keyframes fadeUpIn {
   from {
-    opacity: 0;
-    transform: translateY(14px);
+    opacity: 0.92;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -312,18 +310,17 @@
 }
 
 .anim-fade-up {
-  opacity: 0;
-  animation: fadeUpIn 420ms var(--ease-out-expo) forwards;
+  animation: fadeUpIn 200ms var(--ease-out-expo) both;
 }
 
-.anim-delay-1 { animation-delay: 80ms; }
-.anim-delay-2 { animation-delay: 160ms; }
-.anim-delay-3 { animation-delay: 240ms; }
+.anim-delay-1 { animation-delay: 0ms; }
+.anim-delay-2 { animation-delay: 20ms; }
+.anim-delay-3 { animation-delay: 40ms; }
 
 @keyframes splashWordDrop {
   from {
-    opacity: 0;
-    transform: translate3d(0, -22px, 0);
+    opacity: 0.9;
+    transform: translate3d(0, -8px, 0);
   }
   to {
     opacity: 1;
@@ -349,33 +346,315 @@
   animation: portalLightBurst 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.splash-word {
-  display: inline-block;
-  animation: splashWordDrop 420ms var(--ease-out-expo) both;
+@keyframes splashOrbWash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.12);
+  }
+  28% {
+    opacity: 0.92;
+  }
+  68% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) scale(2.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.5);
+  }
 }
 
-.splash-logo { animation: fadeUpIn 320ms var(--ease-out-expo) 80ms both; }
-.splash-h1 { animation: fadeUpIn 360ms var(--ease-out-expo) 220ms both; }
-.splash-h2 { animation: fadeUpIn 360ms var(--ease-out-expo) 320ms both; }
-.splash-card-1 { animation: fadeUpIn 360ms var(--ease-out-expo) 1020ms both; }
-.splash-card-2 { animation: fadeUpIn 360ms var(--ease-out-expo) 1120ms both; }
-.splash-card-3 { animation: fadeUpIn 360ms var(--ease-out-expo) 1220ms both; }
-.splash-btn { animation: fadeUpIn 360ms var(--ease-out-expo) 1380ms both; }
+@keyframes splashPortalRing {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.18);
+  }
+  55% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
+  }
+}
+
+@keyframes splashCardLaunch {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(1.48);
+    filter: blur(8px);
+  }
+}
+
+@keyframes splashCardSheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splashLabelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -42%, 0) scale(0.86);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1.03);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -54%, 0) scale(1.12);
+  }
+}
+
+/* Crystal Orbital Sparkle Reveal (airy GPU-only light arcs + sparkle burst, zero blocking sheet) */
+@keyframes splashArcSweep {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.32) rotate(-28deg);
+  }
+  26% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9) rotate(42deg);
+  }
+}
+
+@keyframes splashArcSweepReverse {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.28) rotate(32deg);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.75) rotate(-46deg);
+  }
+}
+
+@keyframes splashSparkPop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateX(0px) scale(0.45);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateX(var(--spark-dist))
+      scale(1.1);
+  }
+}
+
+@keyframes splashGlowPulse {
+  0% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.1);
+  }
+}
+
+@keyframes splashProgressLine {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  78% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes splashCardConfirm {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(1.06);
+  }
+}
+
+.splash-arc-sweep {
+  animation: splashArcSweep 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-arc-sweep-rev {
+  animation: splashArcSweepReverse 580ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  will-change: transform, opacity;
+}
+
+.splash-spark-pop {
+  animation: splashSparkPop 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-glow-pulse {
+  animation: splashGlowPulse 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-progress-line {
+  transform-origin: left center;
+  animation: splashProgressLine 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-card-confirm {
+  animation: splashCardConfirm 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-card-sheen {
+  animation: splashCardSheen 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-word {
+  display: inline-block;
+  animation: splashWordDrop 240ms var(--ease-out-expo) both;
+}
+
+.splash-logo { animation: fadeUpIn 220ms var(--ease-out-expo) 0ms both; }
+.splash-h1 { animation: fadeUpIn 220ms var(--ease-out-expo) 0ms both; }
+.splash-h2 { animation: fadeUpIn 220ms var(--ease-out-expo) 20ms both; }
+.splash-card-1 { animation: fadeUpIn 220ms var(--ease-out-expo) 40ms both; }
+.splash-card-2 { animation: fadeUpIn 220ms var(--ease-out-expo) 80ms both; }
+.splash-card-3 { animation: fadeUpIn 220ms var(--ease-out-expo) 120ms both; }
+.splash-btn { animation: fadeUpIn 220ms var(--ease-out-expo) 140ms both; }
+
+/* Fresh Crystal Aurora Iris opening transition for WelcomeSplash */
+@keyframes splashOpenAurora {
+  0% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) scale(0.75) rotate(-8deg);
+  }
+  55% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) scale(1.12) rotate(4deg);
+  }
+  100% {
+    opacity: 0.24;
+    transform: translate(-50%, -50%) scale(1.22) rotate(8deg);
+  }
+}
+
+@keyframes splashOpenIris {
+  0% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(0.45);
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
+  }
+}
+
+@keyframes splashOpenStage {
+  0% {
+    opacity: 0.96;
+    transform: scale(1.045);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes splashOpenSweep {
+  0% {
+    transform: translateX(-160%) skewX(-18deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.52;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.splash-open-aurora {
+  animation: splashOpenAurora 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-open-iris {
+  animation: splashOpenIris 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-open-iris-2 {
+  animation: splashOpenIris 1050ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  will-change: transform, opacity;
+}
+
+.splash-open-stage {
+  animation: splashOpenStage 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.splash-open-sweep {
+  animation: splashOpenSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+}
 
 @keyframes pageTransition {
   from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.995);
+    opacity: 0.94;
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .page-transition {
-  animation: pageTransition 280ms var(--ease-out-expo) both;
-  will-change: opacity, transform;
+  animation: pageTransition 180ms var(--ease-out-expo) both;
+  will-change: transform, opacity;
 }
 
 @keyframes modalEnter {
@@ -423,6 +702,18 @@
   .anim-fade-up,
   .portal-ring-burst,
   .portal-light-burst,
+  .splash-arc-sweep,
+  .splash-arc-sweep-rev,
+  .splash-spark-pop,
+  .splash-glow-pulse,
+  .splash-progress-line,
+  .splash-card-confirm,
+  .splash-card-sheen,
+  .splash-open-aurora,
+  .splash-open-iris,
+  .splash-open-iris-2,
+  .splash-open-stage,
+  .splash-open-sweep,
   .splash-word,
   .splash-logo,
   .splash-h1,

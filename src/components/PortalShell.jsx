@@ -29,7 +29,7 @@ export default function PortalShell({
     <div className="relative flex min-h-screen text-[var(--text-main)]">
       <PastelAtmosphere compact />
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 z-10 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-white/55 bg-white/24 p-4 backdrop-blur-xl lg:flex">
+      <aside className="sticky top-0 z-10 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-white/45 bg-white/5 p-4 backdrop-blur-md lg:flex">
         <div className="space-y-5 overflow-y-auto">
           <div className="flex items-center justify-between px-2 pt-1">
             <button
@@ -86,7 +86,7 @@ export default function PortalShell({
                       ? 'mt-2 text-red-400 hover:bg-red-500/10'
                       : isActive
                         ? 'btn-accent font-bold text-white'
-                        : 'text-[var(--text-secondary)] hover:bg-white/35 hover:text-[var(--text-main)]'
+                        : 'text-[var(--text-secondary)] hover:bg-white/15 hover:text-[var(--text-main)]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -124,7 +124,7 @@ export default function PortalShell({
       {/* Main Content Area */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/55 bg-white/24 px-4 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/45 bg-white/5 px-4 backdrop-blur-md lg:hidden">
           <button
             type="button"
             onClick={() => setMobileDrawer(true)}
@@ -160,7 +160,7 @@ export default function PortalShell({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-72 flex-col justify-between border-r border-white/60 bg-white/55 p-4 backdrop-blur-2xl"
+              className="flex h-full w-72 flex-col justify-between border-r border-white/50 bg-white/18 p-4 backdrop-blur-2xl"
             >
               <div className="space-y-4 overflow-y-auto">
                 <div className="flex items-center justify-between">
