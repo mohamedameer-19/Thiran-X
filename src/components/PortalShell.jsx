@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Globe, LogOut, Menu, X } from 'lucide-react';
+import { Globe, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import PastelAtmosphere from './PastelAtmosphere';
+import AuthenticatorModal from './AuthenticatorModal';
 
 export default function PortalShell({
   portalTitle,
@@ -15,6 +16,7 @@ export default function PortalShell({
   children,
 }) {
   const [mobileDrawer, setMobileDrawer] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
 
   const handleNavClick = (id) => {
     if (id === 'logout') {
@@ -113,6 +115,13 @@ export default function PortalShell({
         <div className="space-y-2 border-t border-[var(--border-color)] pt-3">
           <button
             type="button"
+            onClick={() => setSecurityModalOpen(true)}
+            className="btn-secondary flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-text)]" /> 2FA Security
+          </button>
+          <button
+            type="button"
             onClick={onGoPublicHome}
             className="btn-secondary flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
           >
@@ -134,6 +143,14 @@ export default function PortalShell({
             <span>{portalTitle}</span>
           </button>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSecurityModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)]"
+              aria-label="Open 2FA Security settings"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" /> 2FA
+            </button>
             <button
               type="button"
               onClick={onGoPublicHome}
@@ -207,6 +224,12 @@ export default function PortalShell({
           </div>
         </main>
       </div>
+
+      <AuthenticatorModal
+        open={securityModalOpen}
+        onClose={() => setSecurityModalOpen(false)}
+        userEmail={userName}
+      />
     </div>
   );
 }

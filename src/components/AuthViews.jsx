@@ -16,9 +16,12 @@ import {
 } from 'lucide-react';
 import {
   loginWithCredentials,
+  logoutSession,
   registerAccount,
   resetPasswordForEmail,
+  verifyMfaChallenge,
 } from '../services/authService';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 const ROLE_OPTIONS = [
   { id: 'student', label: 'Student', icon: GraduationCap, demoEmail: 'meera.subramanian@mitindia.edu', demoPass: 'Student@123' },
@@ -57,19 +60,52 @@ export default function AuthViews({
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Two-factor Authenticator challenge state
+  const [mfaChallenge, setMfaChallenge] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
+
   const fillDemo = (demoRole) => {
     setRole(demoRole.id);
     setEmail(demoRole.demoEmail);
     setPassword(demoRole.demoPass);
+    setMfaChallenge(null);
+    setMfaCode('');
     setError('');
   };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
     setLoading(true);
     try {
-      const session = await loginWithCredentials({ email, password, expectedRole: role });
+      const result = await loginWithCredentials({ email, password, expectedRole: role });
+      if (result?.requiresMfa) {
+        setMfaChallenge(result);
+        setMfaCode('');
+        return;
+      }
+      onAuthSuccess(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyMfa = async (e) => {
+    e.preventDefault();
+    if (!mfaChallenge) return;
+    setError('');
+    setLoading(true);
+    try {
+      const session = await verifyMfaChallenge({
+        factorId: mfaChallenge.factorId,
+        code: mfaCode,
+        expectedRole: mfaChallenge.expectedRole,
+      });
+      setMfaChallenge(null);
+      setMfaCode('');
       onAuthSuccess(session);
     } catch (err) {
       setError(err.message);
@@ -78,9 +114,17 @@ export default function AuthViews({
     }
   };
 
+  const handleCancelMfa = async () => {
+    setMfaChallenge(null);
+    setMfaCode('');
+    setError('');
+    await logoutSession();
+  };
+
   const handleSignup = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
     if (role === 'recruiter' && registerNewCompany && (!newCompanyName.trim() || !newCompanyDomain.trim())) {
       setError('Please enter your company name and official corporate domain.');
       return;
@@ -100,6 +144,11 @@ export default function AuthViews({
         newCompanyName: registerNewCompany ? newCompanyName : '',
         newCompanyDomain: registerNewCompany ? newCompanyDomain : '',
       });
+      if (result?.requiresEmailConfirmation) {
+        setSuccessMsg(result.message);
+        onNotify?.('Confirmation email sent. Please verify your inbox.');
+        return;
+      }
       onAuthSuccess(result.session, result.extra);
     } catch (err) {
       setError(err.message);
@@ -112,15 +161,20 @@ export default function AuthViews({
     e.preventDefault();
     setError('');
     setSuccessMsg('');
-    if (resetNewPass !== resetConfirmPass) {
+    if (!isSupabaseConfigured && resetNewPass !== resetConfirmPass) {
       setError('Passwords do not match.');
       return;
     }
     setLoading(true);
     try {
-      await resetPasswordForEmail({ email, newPassword: resetNewPass });
-      setSuccessMsg('Password updated securely. You can now sign in with your new password.');
-      onNotify?.('Password updated successfully.');
+      const result = await resetPasswordForEmail({ email, newPassword: resetNewPass });
+      if (result?.sentResetEmail) {
+        setSuccessMsg('Password reset link sent to your email address.');
+        onNotify?.('Check your inbox for the reset link.');
+      } else {
+        setSuccessMsg('Password updated securely. You can now sign in with your new password.');
+        onNotify?.('Password updated successfully.');
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -161,37 +215,49 @@ export default function AuthViews({
             </p>
           </div>
 
-          {/* Sample Demo Accounts Panel */}
-          <div className="space-y-2.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-              Sample Demo Accounts (Local Preview)
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {ROLE_OPTIONS.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    if (mode !== 'login') onNavigate('login');
-                    fillDemo(r);
-                  }}
-                  className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent)]"
-                >
-                  <p className="font-bold text-[var(--accent-text)]">
-                    {r.id === 'recruiter' ? 'For Employers' : r.label}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] text-[var(--text-secondary)]">
-                    {r.demoEmail}
-                  </p>
-                </button>
-              ))}
+          {/* Sample Demo Accounts Panel (hidden once live Supabase Auth is connected) */}
+          {!isSupabaseConfigured ? (
+            <div className="space-y-2.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Sample Demo Accounts (Local Preview)
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {ROLE_OPTIONS.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      if (mode !== 'login') onNavigate('login');
+                      fillDemo(r);
+                    }}
+                    className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent)]"
+                  >
+                    <p className="font-bold text-[var(--accent-text)]">
+                      {r.id === 'recruiter' ? 'For Employers' : r.label}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10px] text-[var(--text-secondary)]">
+                      {r.demoEmail}
+                    </p>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-1.5 rounded-2xl border border-emerald-400/35 bg-white/45 p-4 text-xs text-[var(--text-secondary)]">
+              <p className="flex items-center gap-1.5 font-bold text-emerald-700">
+                <ShieldCheck className="h-4 w-4" /> Protected with Supabase Auth &amp; 2FA
+              </p>
+              <p className="leading-relaxed">
+                After signing in, open <strong className="text-[var(--text-main)]">2FA Security</strong> inside
+                your portal to link Google Authenticator, Authy, or 1Password.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Right Form Surface */}
         <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-lg sm:p-7">
-          {mode !== 'forgot-password' && (
+          {mode !== 'forgot-password' && !mfaChallenge && (
             <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1">
               {(mode === 'signup'
                 ? ROLE_OPTIONS.filter((r) => r.id !== 'admin')
@@ -235,7 +301,65 @@ export default function AuthViews({
             </div>
           )}
 
-          {mode === 'login' && (
+          {mode === 'login' && mfaChallenge && (
+            <form onSubmit={handleVerifyMfa} className="space-y-4">
+              <div className="flex items-center gap-3 rounded-xl border border-violet-300/60 bg-violet-50/50 p-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1677FF] via-[#812BFF] to-[#E02BFF] text-white">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--text-main)]">
+                    Authenticator Verification
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                    Enter the 6-digit code for {mfaChallenge.email}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                  6-Digit Authenticator Code
+                </label>
+                <div className="relative mt-1">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={6}
+                    required
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-3 pr-3 pl-9 font-mono text-lg font-bold tracking-[0.3em] text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || mfaCode.length !== 6}
+                className="btn-accent btn-press flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold disabled:opacity-60"
+              >
+                <span>{loading ? 'Verifying...' : 'Verify & Enter Portal'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <p className="text-center text-xs text-[var(--text-secondary)]">
+                <button
+                  type="button"
+                  onClick={handleCancelMfa}
+                  className="font-bold text-[var(--accent-text)] hover:underline"
+                >
+                  ← Cancel &amp; Use Another Account
+                </button>
+              </p>
+            </form>
+          )}
+
+          {mode === 'login' && !mfaChallenge && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">
@@ -533,45 +657,55 @@ export default function AuthViews({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  New Password (min 8 chars)
-                </label>
-                <div className="relative mt-1">
-                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={resetNewPass}
-                    onChange={(e) => setResetNewPass(e.target.value)}
-                    placeholder="New password"
-                    className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                </div>
-              </div>
+              {!isSupabaseConfigured && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                      New Password (min 8 chars)
+                    </label>
+                    <div className="relative mt-1">
+                      <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        value={resetNewPass}
+                        onChange={(e) => setResetNewPass(e.target.value)}
+                        placeholder="New password"
+                        className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={resetConfirmPass}
-                  onChange={(e) => setResetConfirmPass(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={resetConfirmPass}
+                      onChange={(e) => setResetConfirmPass(e.target.value)}
+                      placeholder="Confirm new password"
+                      className="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"
                 disabled={loading}
                 className="btn-accent btn-press w-full rounded-xl py-3 text-sm font-bold"
               >
-                {loading ? 'Updating Password...' : 'Update Password'}
+                {loading
+                  ? isSupabaseConfigured
+                    ? 'Sending Reset Link...'
+                    : 'Updating Password...'
+                  : isSupabaseConfigured
+                    ? 'Send Reset Link'
+                    : 'Update Password'}
               </button>
 
               <p className="text-center text-xs text-[var(--text-secondary)]">

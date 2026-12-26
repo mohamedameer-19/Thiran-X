@@ -20,7 +20,13 @@ import {
   LegalPage,
   OpportunityDetailsPage,
 } from './components/PublicPages';
-import { getSavedSession, saveSession } from './services/authService';
+import {
+  getSavedSession,
+  logoutSession,
+  restoreSupabaseSession,
+  saveSession,
+} from './services/authService';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   hydrateFromRemoteSupabase,
   loadInitialDatabase,
@@ -257,9 +263,17 @@ export default function App() {
     window.__winoraToastTimer = window.setTimeout(() => setToast(null), 4000);
   };
 
-  // Optional Supabase remote hydration when VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY are configured
+  // Optional Supabase remote hydration + Auth session sync when env vars are configured
   useEffect(() => {
     let active = true;
+    if (isSupabaseConfigured && supabase) {
+      restoreSupabaseSession()
+        .then((restored) => {
+          if (!active) return;
+          if (restored) setSession(restored);
+        })
+        .catch(() => {});
+    }
     hydrateFromRemoteSupabase()
       .then((remote) => {
         if (!active || !remote) return;
@@ -269,8 +283,21 @@ export default function App() {
         if (remote.categories) setCategories(remote.categories);
       })
       .catch(() => {});
+
+    let subscription = null;
+    if (isSupabaseConfigured && supabase) {
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT' && active) {
+          setSession(null);
+          saveSession(null);
+        }
+      });
+      subscription = data?.subscription || null;
+    }
+
     return () => {
       active = false;
+      subscription?.unsubscribe?.();
     };
   }, []);
 
@@ -421,9 +448,9 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutSession();
     setSession(null);
-    saveSession(null);
     setPage('home');
     pushRouteUrl('home');
     notify('You have been signed out cleanly.');

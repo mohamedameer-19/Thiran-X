@@ -1,4 +1,6 @@
-// Role-based Authentication & Secure Salted Password Handling (WebCrypto SHA-256 + Session Store)
+// Role-based Authentication with Supabase Auth + TOTP Authenticator (2FA/MFA)
+// Gracefully falls back to local preview mode when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are unset.
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const AUTH_USERS_KEY = 'thiranx_auth_users_v1';
 const AUTH_SESSION_KEY = 'thiranx_auth_session_v1';
@@ -11,7 +13,6 @@ async function sha256Hex(input) {
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   }
-  // Fallback deterministic digest if WebCrypto unavailable in constrained contexts
   let hash = 0;
   for (let i = 0; i < input.length; i++) {
     hash = (hash << 5) - hash + input.charCodeAt(i);
@@ -117,12 +118,112 @@ export function saveSession(session) {
   }
 }
 
+function isSafeSvgDataUrl(url) {
+  return typeof url === 'string' && url.startsWith('data:image/svg+xml');
+}
+
+function sanitizeTotpCode(code) {
+  return String(code || '').replace(/\D/g, '').slice(0, 6);
+}
+
+async function resolveSupabaseProfile(user) {
+  if (!supabase || !user) return null;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id, role, profile_id, company_id, name, email')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const meta = user.user_metadata || {};
+  const rawRole = profile?.role || meta.role || 'student';
+  const safeRole = ['student', 'recruiter', 'admin'].includes(rawRole) ? rawRole : 'student';
+
+  return {
+    user_id: user.id,
+    role: safeRole,
+    profile_id:
+      profile?.profile_id ||
+      meta.profile_id ||
+      `${safeRole === 'recruiter' ? 'rec' : safeRole === 'admin' ? 'adm' : 'stu'}-${user.id.slice(0, 8)}`,
+    company_id: profile?.company_id || meta.company_id || null,
+    name: profile?.name || meta.name || user.email?.split('@')[0] || 'Thiran X User',
+    email: (profile?.email || user.email || '').toLowerCase(),
+    auth_provider: 'supabase',
+  };
+}
+
+export async function restoreSupabaseSession() {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const activeSession = data?.session;
+  if (!activeSession?.user) return null;
+
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  // Never auto-enter portal if user still owes a 2FA Authenticator verification step
+  if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+    return null;
+  }
+
+  const profile = await resolveSupabaseProfile(activeSession.user);
+  if (!profile) return null;
+
+  const appSession = { ...profile, aal: aal?.currentLevel || 'aal1' };
+  saveSession(appSession);
+  return appSession;
+}
+
 export async function loginWithCredentials({ email, password, expectedRole }) {
   const normalized = (email || '').trim().toLowerCase();
   if (!normalized || !password) {
     throw new Error('Please enter both email and password.');
   }
 
+  // Real Supabase Auth + Authenticator (TOTP 2FA)
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalized,
+      password,
+    });
+    if (error) {
+      throw new Error(error.message || 'Unable to sign in. Check your email and password.');
+    }
+
+    const user = data?.user;
+    if (!user) {
+      throw new Error('Authentication did not return a valid account.');
+    }
+
+    // Check role match before MFA prompt or session entry
+    const profile = await resolveSupabaseProfile(user);
+    if (expectedRole && profile.role !== expectedRole) {
+      await supabase.auth.signOut().catch(() => {});
+      throw new Error(`This account belongs to the ${profile.role} portal. Switch role tab to continue.`);
+    }
+
+    // Check if an Authenticator App (TOTP) factor is enrolled and needs verification
+    const [{ data: aal }, { data: factorsData }] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
+    ]);
+
+    const verifiedTotp = (factorsData?.totp || []).filter((f) => f.status === 'verified');
+    if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2' && verifiedTotp.length > 0) {
+      return {
+        requiresMfa: true,
+        factorId: verifiedTotp[0].id,
+        factors: verifiedTotp,
+        expectedRole: profile.role,
+        email: profile.email,
+      };
+    }
+
+    const session = { ...profile, aal: aal?.currentLevel || 'aal1' };
+    saveSession(session);
+    return session;
+  }
+
+  // Local Preview Fallback (when Supabase env vars are not set yet)
   const users = await ensureSeedUsers();
   const user = users.find((u) => u.email === normalized);
   if (!user) {
@@ -144,8 +245,44 @@ export async function loginWithCredentials({ email, password, expectedRole }) {
     company_id: user.company_id || null,
     name: user.name,
     email: user.email,
-    token: `wn_tok_${Date.now().toString(36)}`,
+    auth_provider: 'local',
+    aal: 'aal1',
   };
+  saveSession(session);
+  return session;
+}
+
+export async function verifyMfaChallenge({ factorId, code, expectedRole }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet. Add your Supabase environment keys to verify 2FA.');
+  }
+  const cleanCode = sanitizeTotpCode(code);
+  if (cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit code from your authenticator app.');
+  }
+  if (!factorId) {
+    throw new Error('No authenticator factor selected. Please sign in again.');
+  }
+
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId,
+    code: cleanCode,
+  });
+  if (error) {
+    throw new Error(error.message || 'Invalid or expired 6-digit code. Try again.');
+  }
+
+  const { data: userData } = await supabase.auth.getUser();
+  const profile = await resolveSupabaseProfile(userData?.user);
+  if (!profile) {
+    throw new Error('Unable to load verified account profile.');
+  }
+  if (expectedRole && profile.role !== expectedRole) {
+    await supabase.auth.signOut().catch(() => {});
+    throw new Error(`This account belongs to the ${profile.role} portal.`);
+  }
+
+  const session = { ...profile, aal: 'aal2' };
   saveSession(session);
   return session;
 }
@@ -178,6 +315,54 @@ export async function registerAccount({
     throw new Error('Public registration is available for Student and Recruiter accounts.');
   }
 
+  const profileId =
+    role === 'student' ? `stu-${Date.now().toString().slice(-4)}` : `rec-${Date.now().toString().slice(-4)}`;
+  const targetCompanyId =
+    role === 'recruiter' ? companyId || `comp-${Date.now().toString().slice(-4)}` : null;
+
+  const extra = {
+    degree: degree || 'B.Tech Computer Science',
+    cgpa: parseFloat(cgpa) || 8.0,
+    batch: parseInt(batch, 10) || 2026,
+    city: city || 'Bengaluru',
+    newCompanyName: newCompanyName?.trim() || '',
+    newCompanyDomain: newCompanyDomain?.trim() || '',
+  };
+
+  // Real Supabase Signup
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        data: {
+          role,
+          name: cleanName,
+          profile_id: profileId,
+          company_id: targetCompanyId,
+        },
+      },
+    });
+    if (error) {
+      throw new Error(error.message || 'Unable to create account.');
+    }
+
+    if (!data?.session) {
+      return {
+        requiresEmailConfirmation: true,
+        email: cleanEmail,
+        message: 'Check your email inbox to confirm your account, then sign in.',
+      };
+    }
+
+    const profile = await resolveSupabaseProfile(data.user);
+    const session = { ...profile, aal: 'aal1' };
+    saveSession(session);
+    return { session, extra };
+  }
+
+  // Local Preview Fallback
   const users = await ensureSeedUsers();
   if (users.some((u) => u.email === cleanEmail)) {
     throw new Error('An account with this email already exists.');
@@ -185,14 +370,12 @@ export async function registerAccount({
 
   const salt = `salt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const passwordHash = await hashPassword(password, salt);
-  const profileId =
-    role === 'student' ? `stu-${Date.now().toString().slice(-4)}` : `rec-${Date.now().toString().slice(-4)}`;
 
   const newUser = {
     user_id: `usr-${Date.now().toString(36)}`,
     role,
     profile_id: profileId,
-    company_id: role === 'recruiter' ? companyId || `comp-${Date.now().toString().slice(-4)}` : null,
+    company_id: targetCompanyId,
     name: cleanName,
     email: cleanEmail,
     salt,
@@ -209,26 +392,28 @@ export async function registerAccount({
     company_id: newUser.company_id,
     name: newUser.name,
     email: newUser.email,
-    token: `wn_tok_${Date.now().toString(36)}`,
+    auth_provider: 'local',
+    aal: 'aal1',
   };
   saveSession(session);
 
-  return {
-    session,
-    extra: {
-      degree: degree || 'B.Tech Computer Science',
-      cgpa: parseFloat(cgpa) || 8.0,
-      batch: parseInt(batch, 10) || 2026,
-      city: city || 'Bengaluru',
-      newCompanyName: newCompanyName?.trim() || '',
-      newCompanyDomain: newCompanyDomain?.trim() || '',
-    },
-  };
+  return { session, extra };
 }
 
 export async function resetPasswordForEmail({ email, newPassword }) {
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail) throw new Error('Enter your registered email address.');
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
+    });
+    if (error) {
+      throw new Error(error.message || 'Unable to send password reset email.');
+    }
+    return { sentResetEmail: true };
+  }
+
   if (!newPassword || newPassword.length < 8) {
     throw new Error('New password must be at least 8 characters long.');
   }
@@ -243,5 +428,122 @@ export async function resetPasswordForEmail({ email, newPassword }) {
   const nextHash = await hashPassword(newPassword, newSalt);
   users[idx] = { ...users[idx], salt: newSalt, passwordHash: nextHash };
   saveUsers(users);
+  return { sentResetEmail: false };
+}
+
+export async function logoutSession() {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // ignore sign-out transport errors
+    }
+  }
+  saveSession(null);
+}
+
+// --- Supabase TOTP Authenticator App (2FA / MFA) Helpers ---
+
+export async function getMfaStatus() {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      connected: false,
+      currentLevel: 'aal1',
+      nextLevel: 'aal1',
+      factors: [],
+    };
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session) {
+    return {
+      connected: true,
+      hasSupabaseSession: false,
+      currentLevel: 'aal1',
+      nextLevel: 'aal1',
+      factors: [],
+    };
+  }
+
+  const [{ data: aal, error: aalError }, { data: factorsData, error: factorsError }] =
+    await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
+    ]);
+
+  if (aalError) throw new Error(aalError.message);
+  if (factorsError) throw new Error(factorsError.message);
+
+  const totpFactors = (factorsData?.totp || []).map((f) => ({
+    id: f.id,
+    friendlyName: f.friendly_name || 'Authenticator App',
+    status: f.status,
+    createdAt: f.created_at,
+  }));
+
+  return {
+    connected: true,
+    hasSupabaseSession: true,
+    currentLevel: aal?.currentLevel || 'aal1',
+    nextLevel: aal?.nextLevel || 'aal1',
+    factors: totpFactors,
+  };
+}
+
+export async function enrollTotpAuthenticator(friendlyName = 'THIRANX Authenticator') {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Connect Supabase first to set up an Authenticator App.');
+  }
+
+  const { data, error } = await supabase.auth.mfa.enroll({
+    factorType: 'totp',
+    issuer: 'THIRAN X',
+    friendlyName: String(friendlyName || 'THIRANX Authenticator').trim().slice(0, 48),
+  });
+  if (error) {
+    throw new Error(error.message || 'Unable to start authenticator setup.');
+  }
+
+  const rawQr = data?.totp?.qr_code || '';
+  return {
+    factorId: data.id,
+    qrCode: isSafeSvgDataUrl(rawQr) ? rawQr : '',
+    secret: data?.totp?.secret || '',
+    uri: data?.totp?.uri || '',
+  };
+}
+
+export async function verifyTotpEnrollment({ factorId, code }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Connect Supabase first to verify your Authenticator App.');
+  }
+  const cleanCode = sanitizeTotpCode(code);
+  if (cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit code shown in your authenticator app.');
+  }
+
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId,
+    code: cleanCode,
+  });
+  if (error) {
+    throw new Error(error.message || 'Verification code did not match. Try the latest 6-digit code.');
+  }
+
+  const current = getSavedSession();
+  if (current) {
+    saveSession({ ...current, aal: 'aal2' });
+  }
+  return true;
+}
+
+export async function unenrollTotpFactor(factorId) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Connect Supabase first to manage 2FA factors.');
+  }
+  const { error } = await supabase.auth.mfa.unenroll({ factorId });
+  if (error) {
+    throw new Error(error.message || 'Unable to remove authenticator factor.');
+  }
   return true;
 }
