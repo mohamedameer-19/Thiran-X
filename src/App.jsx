@@ -263,15 +263,30 @@ export default function App() {
     window.__winoraToastTimer = window.setTimeout(() => setToast(null), 4000);
   };
 
-  // Optional Supabase remote hydration + Auth session sync when env vars are configured
+  // Optional Supabase remote hydration + Auth session sync (including Google OAuth return)
   useEffect(() => {
     let active = true;
+    const isOAuthReturn =
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('code=') ||
+        window.location.hash.includes('access_token='));
+
+    let handledOAuthRedirect = false;
+    const applyRestoredSession = (restored) => {
+      if (!active || !restored) return;
+      setSession((prev) => prev || restored);
+      if (isOAuthReturn && !handledOAuthRedirect) {
+        handledOAuthRedirect = true;
+        const nextPortal = `${restored.role}-portal`;
+        setPage(nextPortal);
+        window.history.replaceState({ page: nextPortal }, '', PAGE_TO_PATH[nextPortal] || '/');
+        notify(`Welcome, ${restored.name}! Signed in with Google.`);
+      }
+    };
+
     if (isSupabaseConfigured && supabase) {
       restoreSupabaseSession()
-        .then((restored) => {
-          if (!active) return;
-          if (restored) setSession(restored);
-        })
+        .then(applyRestoredSession)
         .catch(() => {});
     }
     hydrateFromRemoteSupabase()
@@ -287,9 +302,14 @@ export default function App() {
     let subscription = null;
     if (isSupabaseConfigured && supabase) {
       const { data } = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_OUT' && active) {
+        if (!active) return;
+        if (event === 'SIGNED_OUT') {
           setSession(null);
           saveSession(null);
+        } else if (event === 'SIGNED_IN') {
+          restoreSupabaseSession()
+            .then(applyRestoredSession)
+            .catch(() => {});
         }
       });
       subscription = data?.subscription || null;

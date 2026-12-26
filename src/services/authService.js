@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const AUTH_USERS_KEY = 'thiranx_auth_users_v1';
 const AUTH_SESSION_KEY = 'thiranx_auth_session_v1';
+const OAUTH_PENDING_ROLE_KEY = 'thiranx_pending_oauth_role_v1';
 
 async function sha256Hex(input) {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
@@ -126,6 +127,16 @@ function sanitizeTotpCode(code) {
   return String(code || '').replace(/\D/g, '').slice(0, 6);
 }
 
+function consumePendingOAuthRole() {
+  try {
+    const val = sessionStorage.getItem(OAUTH_PENDING_ROLE_KEY);
+    sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
+    return val === 'recruiter' || val === 'student' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveSupabaseProfile(user) {
   if (!supabase || !user) return null;
 
@@ -136,8 +147,16 @@ async function resolveSupabaseProfile(user) {
     .maybeSingle();
 
   const meta = user.user_metadata || {};
-  const rawRole = profile?.role || meta.role || 'student';
+  const pendingRole = consumePendingOAuthRole();
+  // Existing profile row always wins; never permit self-assigned admin role from client state.
+  const rawRole = profile?.role || meta.role || pendingRole || 'student';
   const safeRole = ['student', 'recruiter', 'admin'].includes(rawRole) ? rawRole : 'student';
+  const displayName =
+    profile?.name ||
+    meta.name ||
+    meta.full_name ||
+    user.email?.split('@')[0] ||
+    'Thiran X User';
 
   return {
     user_id: user.id,
@@ -147,7 +166,7 @@ async function resolveSupabaseProfile(user) {
       meta.profile_id ||
       `${safeRole === 'recruiter' ? 'rec' : safeRole === 'admin' ? 'adm' : 'stu'}-${user.id.slice(0, 8)}`,
     company_id: profile?.company_id || meta.company_id || null,
-    name: profile?.name || meta.name || user.email?.split('@')[0] || 'Thiran X User',
+    name: displayName,
     email: (profile?.email || user.email || '').toLowerCase(),
     auth_provider: 'supabase',
   };
@@ -171,6 +190,46 @@ export async function restoreSupabaseSession() {
   const appSession = { ...profile, aal: aal?.currentLevel || 'aal1' };
   saveSession(appSession);
   return appSession;
+}
+
+export async function signInWithGoogle(preferredRole = 'student') {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet. Add your Supabase environment keys first.');
+  }
+
+  const safeRole = preferredRole === 'recruiter' ? 'recruiter' : 'student';
+  try {
+    sessionStorage.setItem(OAUTH_PENDING_ROLE_KEY, safeRole);
+  } catch {
+    // ignore storage errors
+  }
+
+  const redirectTo =
+    typeof window !== 'undefined' ? window.location.origin : undefined;
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      queryParams: {
+        prompt: 'select_account',
+      },
+    },
+  });
+
+  if (error) {
+    try {
+      sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
+    } catch {
+      // ignore
+    }
+    throw new Error(
+      error.message ||
+        'Google Sign-In could not be started. Make sure Google is enabled in your Supabase Authentication providers.'
+    );
+  }
+
+  return data;
 }
 
 export async function loginWithCredentials({ email, password, expectedRole }) {
