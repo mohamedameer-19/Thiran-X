@@ -1147,7 +1147,15 @@ export default function AuthViews({
             </form>
           )}
 
-          <div className="mt-5 flex items-center justify-center gap-3 border-t border-[var(--border-color)] pt-3.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-5 border-t border-[var(--border-color)] pt-3.5 text-center text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            Thiran X uses Google Sign-In to verify your identity and requests access only to your
+            basic profile information (name, email address, and profile picture) to create your
+            candidate account, personalize job and internship matches, and manage your applications.
+            Your data is stored securely via Supabase and is never sold or shared with third
+            parties.
+          </p>
+
+          <div className="mt-2.5 flex items-center justify-center gap-3 text-[11px] text-[var(--text-secondary)]">
             <a
               href="/privacy"
               onClick={(e) => {

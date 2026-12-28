@@ -977,13 +977,20 @@ export default function LandingHome({
           </section>
         )}
 
-        {/* SMART CAREER TOOLS QUICK HIGHLIGHTS */}
+        {/* WHAT THIRAN X DOES & SMART CAREER TOOLS */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="inline-flex items-center gap-2 font-display text-xl font-extrabold text-[#0F172A] sm:text-2xl">
-              <Zap className="h-5 w-5 text-[#7C3AED]" />
-              Smart Career Tools
-            </h2>
+            <div>
+              <h2 className="inline-flex items-center gap-2 font-display text-xl font-extrabold text-[#0F172A] sm:text-2xl">
+                <Zap className="h-5 w-5 text-[#7C3AED]" />
+                What Thiran X Does for Students &amp; Job Seekers
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#475569] sm:text-sm">
+                Thiran X is a career portal built for students and job seekers offering verified job
+                and internship listings, fake company verification checks, resume-based skill-gap
+                analysis, and end-to-end application tracking.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => onNavigate('career-tools')}
@@ -996,27 +1003,27 @@ export default function LandingHome({
             {[
               {
                 icon: ShieldCheck,
-                title: 'Verified Trust Profiles',
-                desc: 'Every employer is domain-checked with transparent ratings and active expiry detection.',
+                title: 'Fake Company Verification Checks',
+                desc: 'Every employer is domain-screened and trust-audited to protect candidates from fraudulent or deposit-seeking postings.',
                 action: () => onNavigate('companies'),
               },
               {
-                icon: Target,
-                title: 'Eligibility & Smart Match',
-                desc: 'Instant 0–100% skill, CGPA, and batch fit score before you spend time applying.',
+                icon: Briefcase,
+                title: 'Verified Job & Internship Listings',
+                desc: 'Browse real full-time roles and transparent stipends across remote, hybrid, and on-site locations with expiry shielding.',
                 action: () => onNavigate('jobs'),
               },
               {
                 icon: BarChart3,
-                title: 'Skill Gap & Resume Lab',
-                desc: 'Spot missing job skills and get tailored learning & resume improvement tips.',
+                title: 'Resume-Based Skill-Gap Analysis',
+                desc: 'Compare your resume and skills against job requirements to spot missing skills and improve eligibility match scores.',
                 action: () => onNavigate('career-tools'),
               },
               {
-                icon: MapPin,
-                title: 'Local Opportunity Finder',
-                desc: 'Discover verified on-site, hybrid, and remote roles across your city and district.',
-                action: () => onNavigate('internships'),
+                icon: CheckCircle2,
+                title: 'Application Tracking',
+                desc: 'Track every application from submission through shortlisting, interview scheduling, and final offer updates in one dashboard.',
+                action: () => onNavigate('login'),
               },
             ].map(({ icon: Icon, title, desc, action }) => (
               <button
@@ -1039,7 +1046,108 @@ export default function LandingHome({
             ))}
           </div>
         </section>
+
+        {/* GOOGLE USER DATA TRANSPARENCY NOTICE */}
+        <section
+          aria-labelledby="google-data-notice-title"
+          className="rounded-3xl border border-white/60 bg-white/25 p-6 shadow-[0_14px_34px_-18px_rgba(79,70,229,0.16)] backdrop-blur-md sm:p-8"
+        >
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-3xl space-y-2">
+              <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+                <ShieldCheck className="h-4 w-4" />
+                <span id="google-data-notice-title">Sign-In &amp; Google User Data Transparency</span>
+              </div>
+              <p className="text-xs leading-relaxed text-[#334155] sm:text-sm">
+                Thiran X uses Google Sign-In to verify your identity and requests access only to
+                your basic profile information (name, email address, and profile picture) to create
+                your candidate account, personalize job and internship matches, and manage your
+                applications. Your data is stored securely via Supabase and is never sold or shared
+                with third parties.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate(session ? `${session.role}-portal` : 'login')}
+                className="btn-press inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#06B6D4] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_8px_22px_-6px_rgba(79,70,229,0.45)]"
+              >
+                {session ? `Open ${session.role} Portal` : 'Sign In to Thiran X'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('privacy');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/40 px-4 py-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:border-indigo-400 hover:bg-white/65 hover:text-[#4F46E5]"
+              >
+                Privacy Policy
+              </a>
+            </div>
+          </div>
+        </section>
       </div>
+
+      {/* Public Landing Page Footer */}
+      <footer className="relative z-10 border-t border-white/50 bg-white/15 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-7 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
+          <div className="space-y-1">
+            <p className="font-display text-sm font-extrabold text-[#0F172A]">
+              THIRAN{' '}
+              <span className="bg-gradient-to-br from-[#812BFF] via-[#4F46E5] to-[#06B6D4] bg-clip-text text-transparent">
+                X
+              </span>
+            </p>
+            <p className="text-[11px] text-[#475569]">
+              © 2026 Thiran X · Verified jobs, internships, skill-gap analysis &amp; application tracking.
+            </p>
+          </div>
+          <nav aria-label="Footer legal and info links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#334155]">
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('about');
+              }}
+              className="transition-colors hover:text-[#4F46E5]"
+            >
+              About Us
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('contact');
+              }}
+              className="transition-colors hover:text-[#4F46E5]"
+            >
+              Contact
+            </a>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('privacy');
+              }}
+              className="font-bold text-[#4F46E5] underline-offset-2 hover:underline"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('terms');
+              }}
+              className="transition-colors hover:text-[#4F46E5]"
+            >
+              Terms of Service
+            </a>
+          </nav>
+        </div>
+      </footer>
 
       {/* How It Works Modal */}
       {howItWorksOpen && (
