@@ -502,50 +502,68 @@ export default function VerifiedOpportunitiesFeed({
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] font-display text-sm font-extrabold text-white shadow-sm">
                         {companyName.slice(0, 2).toUpperCase()}
                       </div>
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h3 className="truncate font-display text-sm font-extrabold text-[#0F172A]">
                             {companyName}
                           </h3>
                           <span
                             title="Trust Score (0–100)"
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                            className={`inline-flex items-center gap-1 rounded-lg border bg-transparent px-2 py-0.5 text-[10.5px] font-semibold ${
                               trustScore >= 85
-                                ? 'border-emerald-400/45 bg-emerald-500/[0.08] text-emerald-700'
+                                ? 'border-emerald-400/50 text-emerald-700'
                                 : trustScore >= 60
-                                  ? 'border-indigo-400/45 bg-indigo-500/[0.08] text-indigo-700'
-                                  : 'border-amber-400/45 bg-amber-500/[0.08] text-amber-800'
+                                  ? 'border-indigo-300/60 text-indigo-700'
+                                  : 'border-amber-400/55 text-amber-800'
                             }`}
                           >
                             <ShieldCheck className="h-3 w-3" />
                             Trust {trustScore}/100
                           </span>
                           {rating && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/40 bg-amber-500/[0.08] px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                            <span
+                              title="Company Rating"
+                              className="inline-flex items-center gap-0.5 rounded-lg border border-amber-400/45 bg-transparent px-2 py-0.5 text-[10.5px] font-semibold text-amber-700"
+                            >
                               <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
                               {rating}/5
                             </span>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
                           {company.iso_certified && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/[0.08] px-2 py-0.5 font-semibold text-emerald-700">
-                              <Award className="h-3 w-3" /> ISO Certified
+                            <span
+                              title="ISO Certified"
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 font-medium text-[#3730A3]"
+                            >
+                              <Award className="h-3 w-3 text-emerald-600" /> ISO
                             </span>
                           )}
                           {company.startuptn_registered && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-500/[0.08] px-2 py-0.5 font-semibold text-indigo-700">
-                              <Sparkles className="h-3 w-3" /> StartupTN
+                            <span
+                              title="StartupTN Registered"
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 font-medium text-[#3730A3]"
+                            >
+                              <Sparkles className="h-3 w-3 text-indigo-600" /> StartupTN
+                            </span>
+                          )}
+                          {company.govt_registered && (
+                            <span
+                              title="Government Registered"
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 font-medium text-[#3730A3]"
+                            >
+                              <CheckCircle2 className="h-3 w-3 text-sky-600" /> Govt
                             </span>
                           )}
                           <button
                             type="button"
                             onClick={() => setOpenReportId(isReportOpen ? null : opp.id)}
-                            className="inline-flex items-center gap-1 rounded-full border border-indigo-300/55 bg-transparent px-2.5 py-0.5 font-semibold text-[#4F46E5] transition-colors hover:border-indigo-400 hover:bg-white/15"
+                            title="View full company verification report"
+                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-300/55 bg-transparent px-2 py-0.5 font-medium text-[#4F46E5] transition-colors hover:border-indigo-400 hover:bg-white/15"
                           >
                             <FileCheck2 className="h-3 w-3" />
-                            Verification Report
+                            Report
                             {isReportOpen ? (
                               <ChevronUp className="h-3 w-3" />
                             ) : (
@@ -559,21 +577,21 @@ export default function VerifiedOpportunitiesFeed({
                     {/* Right badges: Top Recommended, Type, Work Mode */}
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       {topRecommended && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#0EA5E9] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#7C3AED] to-[#0EA5E9] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
                           <Sparkles className="h-2.5 w-2.5" /> Top Recommended
                         </span>
                       )}
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          className={`rounded-lg border bg-transparent px-2 py-0.5 text-[10.5px] font-medium ${
                             opp.opportunity_type === 'Internship'
-                              ? 'border-violet-400/40 bg-violet-500/[0.08] text-violet-700'
-                              : 'border-blue-400/40 bg-blue-500/[0.08] text-blue-700'
+                              ? 'border-violet-400/50 text-violet-700'
+                              : 'border-blue-400/50 text-blue-700'
                           }`}
                         >
                           {opp.opportunity_type || 'Role'}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-white/55 bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-[#334155]">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-white/55 bg-transparent px-2 py-0.5 text-[10.5px] font-medium text-[#334155]">
                           <WorkModeIcon mode={opp.work_mode} />
                           {opp.work_mode || 'Flexible'}
                         </span>
