@@ -198,6 +198,22 @@ function consumePendingOAuthRole() {
   }
 }
 
+export function deriveNameFromEmail(email) {
+  const localPart = String(email || '').trim().split('@')[0] || '';
+  if (!localPart) return 'User';
+  const cleaned = localPart
+    .replace(/[._-]+/g, ' ')
+    .replace(/\d+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = cleaned || localPart.replace(/[._-]+/g, ' ').trim();
+  return base
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
 async function resolveSupabaseProfile(user) {
   if (!supabase || !user) return null;
 
@@ -212,12 +228,9 @@ async function resolveSupabaseProfile(user) {
   // Existing profile row always wins; never permit self-assigned admin role from client state.
   const rawRole = profile?.role || meta.role || pendingRole || 'student';
   const safeRole = ['student', 'recruiter', 'admin'].includes(rawRole) ? rawRole : 'student';
-  const displayName =
-    profile?.name ||
-    meta.name ||
-    meta.full_name ||
-    user.email?.split('@')[0] ||
-    'Thiran X User';
+  const resolvedEmail = (profile?.email || user.email || '').toLowerCase();
+  const rawName = (profile?.name || meta.name || meta.full_name || '').trim();
+  const displayName = rawName || deriveNameFromEmail(resolvedEmail);
 
   return {
     user_id: user.id,
@@ -228,7 +241,7 @@ async function resolveSupabaseProfile(user) {
       `${safeRole === 'recruiter' ? 'rec' : safeRole === 'admin' ? 'adm' : 'stu'}-${user.id.slice(0, 8)}`,
     company_id: profile?.company_id || meta.company_id || null,
     name: displayName,
-    email: (profile?.email || user.email || '').toLowerCase(),
+    email: resolvedEmail,
     auth_provider: 'supabase',
   };
 }

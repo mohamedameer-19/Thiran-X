@@ -348,21 +348,76 @@ export default function App() {
 
   const activeStudent = useMemo(() => {
     if (!session || session.role !== 'student') return null;
-    return (
-      students.find(
-        (s) => s.student_id === session.profile_id || s.email === session.email
-      ) || students[0]
+    const match = students.find(
+      (s) =>
+        s.student_id === session.profile_id ||
+        s.email?.toLowerCase() === session.email?.toLowerCase()
     );
+    if (match) return match;
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      student_id: session.profile_id,
+      name: session.name,
+      email: session.email,
+      degree: 'B.Tech Computer Science',
+      cgpa: 8.0,
+      batch: 2026,
+      city: 'Bengaluru',
+      district: 'Bengaluru Urban',
+      preferred_work_mode: 'All',
+      skills: ['JavaScript', 'React.js', 'SQL', 'Git'],
+      resume_filename: '',
+      resume_updated: today,
+      status: 'Active',
+    };
   }, [session, students]);
 
   const activeRecruiter = useMemo(() => {
     if (!session || session.role !== 'recruiter') return null;
     return (
       recruiters.find(
-        (r) => r.recruiter_id === session.profile_id || r.email === session.email
+        (r) =>
+          r.recruiter_id === session.profile_id ||
+          r.email?.toLowerCase() === session.email?.toLowerCase()
       ) || null
     );
   }, [session, recruiters]);
+
+  // Ensure restored Supabase/Google sessions always have their own stored student/recruiter profile
+  useEffect(() => {
+    if (!session) return;
+    if (session.role === 'student') {
+      const exists = students.some(
+        (s) =>
+          s.student_id === session.profile_id ||
+          s.email?.toLowerCase() === session.email?.toLowerCase()
+      );
+      if (!exists && activeStudent) {
+        const nextStudents = [...students, activeStudent];
+        setStudents(nextStudents);
+        saveStudents(nextStudents, activeStudent);
+      }
+    } else if (session.role === 'recruiter') {
+      const recExists = recruiters.some(
+        (r) =>
+          r.recruiter_id === session.profile_id ||
+          r.email?.toLowerCase() === session.email?.toLowerCase()
+      );
+      if (!recExists) {
+        const newRecruiter = {
+          recruiter_id: session.profile_id,
+          name: session.name,
+          email: session.email,
+          company_id: session.company_id || companies[0]?.company_id || 'comp-1',
+          title: 'Talent Acquisition Lead',
+          status: 'Active',
+        };
+        const nextRecruiters = [...recruiters, newRecruiter];
+        setRecruiters(nextRecruiters);
+        saveRecruiters(nextRecruiters);
+      }
+    }
+  }, [session, activeStudent, students, recruiters, companies]);
 
   const savedIds = useMemo(() => {
     if (!activeStudent) return [];
