@@ -1,0 +1,456 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Briefcase,
+  CheckCircle2,
+  ClipboardList,
+  Loader2,
+  Plus,
+  Save,
+  Sparkles,
+  Target,
+  User,
+  X,
+} from 'lucide-react';
+import {
+  computeSkillMatch,
+  getAvatarFromUser,
+  getDisplayNameFromUser,
+  normalizeSkillList,
+} from '../services/thiranSupabaseService';
+
+const WORK_MODES = ['All', 'Remote', 'Hybrid', 'On-site'];
+
+const SUGGESTED_SKILLS = [
+  'React',
+  'TypeScript',
+  'Tailwind CSS',
+  'JavaScript',
+  'Python',
+  'Machine Learning',
+  'SQL',
+  'Node.js',
+  'Java',
+  'Git',
+  'Figma',
+  'Data Structures',
+];
+
+export default function CandidateProfileModal({
+  open,
+  onClose,
+  authUser,
+  profile,
+  opportunities = [],
+  applications = [],
+  onSaveProfile,
+  initialTab = 'profile',
+}) {
+  const [tab, setTab] = useState(initialTab);
+  const [skills, setSkills] = useState([]);
+  const [skillInput, setSkillInput] = useState('');
+  const [preferredWorkMode, setPreferredWorkMode] = useState('All');
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+      setSkills(normalizeSkillList(profile?.skills || []));
+      setPreferredWorkMode(profile?.preferred_work_mode || 'All');
+      setSkillInput('');
+      setFeedback(null);
+      setError(null);
+    }
+  }, [open, initialTab, profile]);
+
+  const oppById = useMemo(
+    () => Object.fromEntries(opportunities.map((o) => [o.id, o])),
+    [opportunities]
+  );
+
+  const matchPreviews = useMemo(() => {
+    return opportunities.map((opp) => ({
+      opp,
+      match: computeSkillMatch(skills, opp.required_skills || []),
+    }));
+  }, [opportunities, skills]);
+
+  if (!open || !authUser) return null;
+
+  const avatarUrl = getAvatarFromUser(authUser);
+  const displayName = getDisplayNameFromUser(authUser);
+
+  const addSkillsFromText = (text) => {
+    const parsed = normalizeSkillList(text.split(',').map((s) => s.trim()).filter(Boolean));
+    if (parsed.length === 0) return;
+    setSkills((prev) => normalizeSkillList([...prev, ...parsed]));
+    setSkillInput('');
+    setFeedback(null);
+  };
+
+  const handleToggleSkill = (skill) => {
+    setFeedback(null);
+    setSkills((prev) => {
+      const exists = prev.some((s) => s.toLowerCase() === skill.toLowerCase());
+      if (exists) {
+        return prev.filter((s) => s.toLowerCase() !== skill.toLowerCase());
+      }
+      return [...prev, skill];
+    });
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const finalSkills = skillInput.trim()
+        ? normalizeSkillList([...skills, ...skillInput.split(',')])
+        : skills;
+      setSkills(finalSkills);
+      setSkillInput('');
+      await onSaveProfile({
+        skills: finalSkills,
+        preferred_work_mode: preferredWorkMode,
+      });
+      setFeedback('Profile saved! Skill-gap scores updated across all opportunities.');
+    } catch (err) {
+      setError(err?.message || 'Unable to save profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Candidate Profile and Applications"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[linear-gradient(155deg,rgba(248,245,255,0.96)_0%,rgba(239,243,255,0.95)_100%)] text-[#0F172A] shadow-2xl backdrop-blur-2xl"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-indigo-100/90 px-5 py-4 sm:px-7 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm"
+              />
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7C3AED] to-[#2563EB] font-display text-sm font-extrabold text-white shadow-sm">
+                {displayName.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-lg font-extrabold text-[#0F172A] sm:text-xl">
+                {displayName}
+              </h2>
+              <p className="truncate text-xs text-[#475569]">{authUser.email}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close profile"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-indigo-200/70 bg-white/70 text-[#334155] transition-colors hover:bg-white hover:text-[#0F172A]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Tab Bar */}
+        <div className="flex items-center gap-2 border-b border-indigo-100/80 px-5 py-3 sm:px-7">
+          <button
+            type="button"
+            onClick={() => setTab('profile')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+              tab === 'profile'
+                ? 'bg-gradient-to-r from-[#7C3AED] to-[#2563EB] text-white shadow-sm'
+                : 'border border-indigo-200/70 bg-white/60 text-[#334155] hover:bg-white'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" /> Profile &amp; Skills
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('applications')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+              tab === 'applications'
+                ? 'bg-gradient-to-r from-[#7C3AED] to-[#2563EB] text-white shadow-sm'
+                : 'border border-indigo-200/70 bg-white/60 text-[#334155] hover:bg-white'
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" /> My Applications ({applications.length})
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          {tab === 'profile' ? (
+            <form onSubmit={handleSave} className="space-y-5">
+              {feedback && (
+                <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{feedback}</span>
+                </div>
+              )}
+              {error && (
+                <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-2.5 text-xs font-semibold text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* Skills Input */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
+                  Your Skills ({skills.length})
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={skillInput}
+                    onChange={(e) => setSkillInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addSkillsFromText(skillInput);
+                      }
+                    }}
+                    placeholder="Add skill (e.g. React, Python, SQL)"
+                    className="min-w-0 flex-1 rounded-xl border border-indigo-200/80 bg-white/80 px-3.5 py-2.5 text-xs font-medium text-[#0F172A] placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addSkillsFromText(skillInput)}
+                    className="btn-press inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-bold text-[#4F46E5] hover:bg-indigo-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+
+                {/* Selected Skills */}
+                {skills.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#7C3AED]/12 to-[#2563EB]/12 px-3 py-1 text-xs font-semibold text-[#3730A3] ring-1 ring-indigo-200/90"
+                      >
+                        {skill}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSkill(skill)}
+                          aria-label={`Remove ${skill}`}
+                          className="ml-0.5 rounded-full p-0.5 text-indigo-500 hover:bg-indigo-200/60 hover:text-indigo-800"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#64748B]">
+                    No skills added yet. Tap quick suggestions below or type your own.
+                  </p>
+                )}
+
+                {/* Quick Suggestions */}
+                <div className="pt-1">
+                  <p className="mb-1.5 text-[11px] font-semibold text-[#64748B]">
+                    Quick Add:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SUGGESTED_SKILLS.map((sk) => {
+                      const active = skills.some((s) => s.toLowerCase() === sk.toLowerCase());
+                      return (
+                        <button
+                          key={sk}
+                          type="button"
+                          onClick={() => handleToggleSkill(sk)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            active
+                              ? 'bg-[#4F46E5] text-white'
+                              : 'border border-indigo-200/70 bg-white/70 text-[#334155] hover:border-indigo-400 hover:bg-white'
+                          }`}
+                        >
+                          {active ? `✓ ${sk}` : `+ ${sk}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Preferred Work Mode */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
+                  Preferred Work Mode
+                </label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {WORK_MODES.map((mode) => {
+                    const active = preferredWorkMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setPreferredWorkMode(mode);
+                          setFeedback(null);
+                        }}
+                        className={`rounded-xl py-2 text-xs font-semibold transition-all ${
+                          active
+                            ? 'bg-gradient-to-r from-[#7C3AED] to-[#2563EB] text-white shadow-sm'
+                            : 'border border-indigo-200/80 bg-white/70 text-[#334155] hover:bg-white'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Live Skill-Gap Preview */}
+              {matchPreviews.length > 0 && (
+                <div className="space-y-2.5 rounded-2xl border border-indigo-100 bg-white/60 p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
+                    <Target className="h-3.5 w-3.5" /> Live Skill-Gap Preview
+                  </div>
+                  <div className="space-y-2.5">
+                    {matchPreviews.slice(0, 4).map(({ opp, match }) => (
+                      <div
+                        key={opp.id}
+                        className="rounded-xl border border-indigo-100/90 bg-white/80 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-bold text-[#0F172A]">
+                            {opp.title}{' '}
+                            <span className="font-medium text-[#64748B]">
+                              · {opp.companies?.name || 'Company'}
+                            </span>
+                          </span>
+                          <span
+                            className={`shrink-0 font-bold ${
+                              match.matchPercent >= 70
+                                ? 'text-emerald-700'
+                                : match.matchPercent >= 40
+                                  ? 'text-indigo-700'
+                                  : 'text-amber-700'
+                            }`}
+                          >
+                            {match.matchPercent}%
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#2563EB]"
+                            style={{ width: `${match.matchPercent}%` }}
+                          />
+                        </div>
+                        {match.missingSkills.length > 0 ? (
+                          <p className="mt-1 text-[11px] text-[#475569]">
+                            Missing:{' '}
+                            <strong className="text-amber-800">
+                              {match.missingSkills.join(', ')}
+                            </strong>
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                            Full skill match!
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full border border-indigo-200 bg-white/75 px-5 py-2.5 text-xs font-semibold text-[#334155] hover:bg-white"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-press inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-6 py-2.5 text-xs font-semibold text-white shadow-[0_10px_22px_-6px_rgba(79,70,229,0.5)] disabled:opacity-60"
+                >
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  {saving ? 'Saving...' : 'Save Profile'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              {applications.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-indigo-200 bg-white/60 p-8 text-center">
+                  <Briefcase className="mx-auto h-8 w-8 text-[#4F46E5]/60" />
+                  <p className="mt-3 font-display text-sm font-bold text-[#0F172A]">
+                    No applications submitted yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#475569]">
+                    Click <strong>Apply</strong> on any verified opportunity to track it here.
+                  </p>
+                </div>
+              ) : (
+                applications.map((app) => {
+                  const opp = app.opportunities || oppById[app.opportunity_id] || null;
+                  const companyName = opp?.companies?.name || 'Verified Employer';
+                  const statusText = app.status || 'Applied';
+                  return (
+                    <div
+                      key={app.id || `${app.user_id}-${app.opportunity_id}`}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white/80 p-4"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="truncate font-display text-sm font-extrabold text-[#0F172A]">
+                          {opp?.title || `Opportunity ${String(app.opportunity_id || '').slice(0, 8)}`}
+                        </h3>
+                        <p className="text-xs text-[#475569]">
+                          {companyName}
+                          {opp?.work_mode ? ` · ${opp.work_mode}` : ''}
+                          {opp?.stipend_or_salary ? ` · ${opp.stipend_or_salary}` : ''}
+                        </p>
+                        {app.created_at && (
+                          <p className="text-[11px] text-[#64748B]">
+                            Applied on{' '}
+                            {new Date(app.created_at).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </p>
+                        )}
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200/80">
+                        <Sparkles className="h-3 w-3" />
+                        {statusText}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

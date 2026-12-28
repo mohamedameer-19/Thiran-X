@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  ArrowRight,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
   X,
 } from 'lucide-react';
+import GoogleAuthControls from './GoogleAuthControls';
 
 const NAV_LINKS = [
   { id: 'jobs', label: 'Jobs', match: ['jobs', 'job-details'] },
@@ -22,6 +22,10 @@ export default function Navbar({
   session,
   onLogout,
   onQuickSearch,
+  authUser,
+  onGoogleSignIn,
+  onOpenProfile,
+  onSignOut,
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
@@ -99,7 +103,7 @@ export default function Navbar({
           </nav>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
@@ -114,8 +118,17 @@ export default function Navbar({
               {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
             </button>
 
-            {session ? (
-              <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden items-center gap-2 sm:flex">
+              <GoogleAuthControls
+                authUser={authUser}
+                onGoogleSignIn={onGoogleSignIn}
+                onOpenProfile={onOpenProfile}
+                onSignOut={onSignOut || onLogout}
+              />
+            </div>
+
+            {session && !authUser && (
+              <div className="hidden items-center gap-2 lg:flex">
                 <button
                   type="button"
                   onClick={goDashboard}
@@ -131,23 +144,6 @@ export default function Navbar({
                   className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-transparent text-slate-700 backdrop-blur-sm transition-colors hover:border-red-300 hover:bg-white/15 hover:text-red-500"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <div className="hidden items-center gap-4 sm:flex lg:gap-5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('login')}
-                  className="text-sm font-medium text-[#1E293B] transition-colors hover:text-[#4F46E5]"
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('signup')}
-                  className="btn-press inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-5 py-2 text-xs font-semibold text-white shadow-[0_10px_24px_-6px_rgba(79,70,229,0.52)] transition-all hover:brightness-105 sm:text-sm"
-                >
-                  Create profile <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
@@ -209,50 +205,24 @@ export default function Navbar({
                 </button>
               ))}
             </div>
-            {session ? (
-              <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
-                <button
-                  type="button"
-                  onClick={goDashboard}
-                  className="flex-1 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] py-2 text-xs font-semibold text-white capitalize"
-                >
-                  {session.role} Portal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLogout();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="rounded-full border border-white/55 bg-transparent px-4 py-2 text-xs font-semibold text-slate-800 backdrop-blur-sm hover:bg-white/15"
-                >
-                  Logout
-                </button>
-              </div>
-            ) : (
-              <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate('login');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex-1 rounded-full border border-white/55 bg-transparent py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-sm hover:bg-white/15"
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate('signup');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex-1 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] py-2 text-xs font-semibold text-white"
-                >
-                  Create profile →
-                </button>
-              </div>
-            )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
+              <GoogleAuthControls
+                authUser={authUser}
+                onGoogleSignIn={() => {
+                  onGoogleSignIn?.();
+                  setMobileMenuOpen(false);
+                }}
+                onOpenProfile={() => {
+                  onOpenProfile?.();
+                  setMobileMenuOpen(false);
+                }}
+                onSignOut={() => {
+                  (onSignOut || onLogout)?.();
+                  setMobileMenuOpen(false);
+                }}
+                compact
+              />
+            </div>
           </div>
         )}
       </div>

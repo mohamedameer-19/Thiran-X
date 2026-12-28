@@ -8,6 +8,7 @@ import RecruiterWorkspace from './components/RecruiterWorkspace';
 import AdminConsole from './components/AdminConsole';
 import WelcomeSplash from './components/WelcomeSplash';
 import PastelAtmosphere from './components/PastelAtmosphere';
+import CandidateProfileModal from './components/CandidateProfileModal';
 import {
   AboutUsPage,
   CareerToolsPage,
@@ -22,11 +23,19 @@ import {
 } from './components/PublicPages';
 import {
   getSavedSession,
-  logoutSession,
   restoreSupabaseSession,
   saveSession,
 } from './services/authService';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
+import {
+  fetchCandidateProfile,
+  fetchUserApplications,
+  fetchVerifiedOpportunities,
+  signOutLocal,
+  startGoogleSignIn,
+  submitOneClickApplication,
+  updateCandidateProfile,
+} from './services/thiranSupabaseService';
 import {
   hydrateFromRemoteSupabase,
   loadInitialDatabase,
@@ -227,6 +236,18 @@ export default function App() {
   });
   const [toast, setToast] = useState(null);
 
+  // Live Supabase Auth, Verified Opportunities, Candidate Profile & Applications state
+  const [authUser, setAuthUser] = useState(null);
+  const [liveOpportunities, setLiveOpportunities] = useState([]);
+  const [liveOpportunitiesLoading, setLiveOpportunitiesLoading] = useState(false);
+  const [liveOpportunitiesError, setLiveOpportunitiesError] = useState(null);
+  const [candidateProfile, setCandidateProfile] = useState(null);
+  const [userApplications, setUserApplications] = useState([]);
+  const [applyingOpportunityId, setApplyingOpportunityId] = useState(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState('profile');
+  const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
+
   const pushRouteUrl = (nextPage, jobId = selectedJobId, companyId = selectedCompanyId) => {
     if (typeof window === 'undefined') return;
     const nextPath = getPathForState(nextPage, jobId, companyId);
@@ -263,6 +284,37 @@ export default function App() {
     window.__winoraToastTimer = window.setTimeout(() => setToast(null), 4000);
   };
 
+  const loadLiveOpportunities = async () => {
+    setLiveOpportunitiesLoading(true);
+    setLiveOpportunitiesError(null);
+    try {
+      const { data, error } = await fetchVerifiedOpportunities();
+      if (error) {
+        setLiveOpportunitiesError(error);
+      } else {
+        setLiveOpportunities(data);
+      }
+    } catch (err) {
+      setLiveOpportunitiesError(err?.message || 'Unable to load opportunities from Supabase.');
+    } finally {
+      setLiveOpportunitiesLoading(false);
+    }
+  };
+
+  const loadProtectedUserData = async (userId) => {
+    if (!userId) {
+      setCandidateProfile(null);
+      setUserApplications([]);
+      return;
+    }
+    const [profRes, appsRes] = await Promise.all([
+      fetchCandidateProfile(userId).catch(() => ({ data: null, error: null })),
+      fetchUserApplications(userId).catch(() => ({ data: [], error: null })),
+    ]);
+    setCandidateProfile(profRes?.data || null);
+    setUserApplications(Array.isArray(appsRes?.data) ? appsRes.data : []);
+  };
+
   // Optional Supabase remote hydration + Auth session sync (including Google OAuth return)
   useEffect(() => {
     let active = true;
@@ -277,14 +329,27 @@ export default function App() {
       setSession((prev) => prev || restored);
       if (isOAuthReturn && !handledOAuthRedirect) {
         handledOAuthRedirect = true;
-        const nextPortal = `${restored.role}-portal`;
-        setPage(nextPortal);
-        window.history.replaceState({ page: nextPortal }, '', PAGE_TO_PATH[nextPortal] || '/');
+        window.history.replaceState({ page: 'home' }, '', window.location.pathname === '/' ? '/' : window.location.pathname);
         notify(`Welcome, ${restored.name}! Signed in with Google.`);
       }
     };
 
+    // Always load public Verified Opportunities Feed from Supabase
+    loadLiveOpportunities();
+
     if (isSupabaseConfigured && supabase) {
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!active) return;
+          const user = data?.session?.user || null;
+          setAuthUser(user);
+          if (user) {
+            loadProtectedUserData(user.id);
+          }
+        })
+        .catch(() => {});
+
       restoreSupabaseSession()
         .then(applyRestoredSession)
         .catch(() => {});
@@ -301,12 +366,19 @@ export default function App() {
 
     let subscription = null;
     if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange((event) => {
+      const { data } = supabase.auth.onAuthStateChange((event, nextSupabaseSession) => {
         if (!active) return;
-        if (event === 'SIGNED_OUT') {
+        const user = nextSupabaseSession?.user || null;
+        setAuthUser(user);
+
+        if (event === 'SIGNED_OUT' || !user) {
           setSession(null);
           saveSession(null);
-        } else if (event === 'SIGNED_IN') {
+          setCandidateProfile(null);
+          setUserApplications([]);
+          setProfileModalOpen(false);
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+          loadProtectedUserData(user.id);
           restoreSupabaseSession()
             .then(applyRestoredSession)
             .catch(() => {});
@@ -523,9 +595,85 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const handleGoogleSignIn = async () => {
+    try {
+      const res = await startGoogleSignIn();
+      if (res?.blockedInIframe && res?.url) {
+        setGoogleOAuthModalUrl(res.url);
+      }
+    } catch (err) {
+      notify(err?.message || 'Unable to start Google Sign-In.');
+    }
+  };
+
+  const handleOpenProfile = (tab = 'profile') => {
+    if (!authUser) {
+      handleGoogleSignIn();
+      return;
+    }
+    setProfileModalTab(tab);
+    setProfileModalOpen(true);
+  };
+
+  const handleSaveCandidateProfile = async ({ skills, preferred_work_mode }) => {
+    if (!authUser) {
+      throw new Error('Please sign in with Google first.');
+    }
+    const updated = await updateCandidateProfile(authUser, {
+      skills,
+      preferred_work_mode,
+    });
+    setCandidateProfile(updated);
+    notify('Profile skills and preferred work mode saved.');
+    return updated;
+  };
+
+  const handleApplyOpportunity = async (opportunity) => {
+    if (!authUser) {
+      notify('Sign in with Google to apply for this opportunity.');
+      handleGoogleSignIn();
+      return;
+    }
+    if (!opportunity?.id) return;
+    if (userApplications.some((a) => a.opportunity_id === opportunity.id)) {
+      notify('You have already applied to this opportunity.');
+      return;
+    }
+
+    setApplyingOpportunityId(opportunity.id);
+    try {
+      const created = await submitOneClickApplication({
+        userId: authUser.id,
+        opportunityId: opportunity.id,
+      });
+      const enrichedCreated = {
+        ...created,
+        opportunities: opportunity,
+      };
+      setUserApplications((prev) => [enrichedCreated, ...prev]);
+      notify(`Applied to ${opportunity.title}! Track it anytime in your Profile.`);
+    } catch (err) {
+      if (err?.code === 'ALREADY_APPLIED') {
+        await loadProtectedUserData(authUser.id);
+      }
+      notify(err?.message || 'Unable to submit application.');
+    } finally {
+      setApplyingOpportunityId(null);
+    }
+  };
+
   const handleLogout = async () => {
-    await logoutSession();
+    try {
+      await signOutLocal();
+    } catch {
+      // continue clearing local state cleanly
+    }
+    setAuthUser(null);
+    setCandidateProfile(null);
+    setUserApplications([]);
+    setProfileModalOpen(false);
     setSession(null);
+    saveSession(null);
     setPage('home');
     pushRouteUrl('home');
     notify('You have been signed out cleanly.');
@@ -884,6 +1032,62 @@ export default function App() {
     </div>
   );
 
+  // Shared Candidate Profile & Applications Modal + Iframe-safe Google Sign-In Dialog
+  const globalModalsNode = (
+    <>
+      <CandidateProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        authUser={authUser}
+        profile={candidateProfile}
+        opportunities={liveOpportunities}
+        applications={userApplications}
+        onSaveProfile={handleSaveCandidateProfile}
+        initialTab={profileModalTab}
+      />
+      {googleOAuthModalUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Continue Google Sign-In"
+          onClick={() => setGoogleOAuthModalUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-white/70 bg-white/95 p-6 text-center shadow-2xl"
+          >
+            <h2 className="font-display text-lg font-extrabold text-[#0F172A]">
+              Sign in with Google
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
+              Google Sign-In opens in a new tab when viewed inside an embedded preview. Click below
+              to continue securely with your Google account.
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <a
+                href={googleOAuthModalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setGoogleOAuthModalUrl(null)}
+                className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-5 py-2.5 text-xs font-semibold text-white shadow"
+              >
+                Open Google Sign-In in new tab →
+              </a>
+              <button
+                type="button"
+                onClick={() => setGoogleOAuthModalUrl(null)}
+                className="rounded-full border border-slate-200 px-5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   // Keeps decoded GPU image bitmaps permanently warm across all tabs (zero pop-in delay)
   const imageWarmupNode = (
     <div
@@ -1051,8 +1255,21 @@ export default function App() {
               onOpenCompany={handleOpenCompany}
               onLaunchSearch={handleLaunchSearch}
               onApply={handleApply}
+              authUser={authUser}
+              onGoogleSignIn={handleGoogleSignIn}
+              onOpenProfile={() => handleOpenProfile('profile')}
+              onSignOut={handleLogout}
+              liveOpportunities={liveOpportunities}
+              liveOpportunitiesLoading={liveOpportunitiesLoading}
+              liveOpportunitiesError={liveOpportunitiesError}
+              onRefreshOpportunities={loadLiveOpportunities}
+              candidateProfile={candidateProfile}
+              userApplications={userApplications}
+              applyingOpportunityId={applyingOpportunityId}
+              onApplyOpportunity={handleApplyOpportunity}
             />
           </PageErrorBoundary>
+          {globalModalsNode}
           {toastNode}
         </div>
       </>
@@ -1083,6 +1300,10 @@ export default function App() {
         session={session}
         onLogout={handleLogout}
         onQuickSearch={handleQuickSearch}
+        authUser={authUser}
+        onGoogleSignIn={handleGoogleSignIn}
+        onOpenProfile={() => handleOpenProfile('profile')}
+        onSignOut={handleLogout}
       />
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-4 sm:px-6 lg:px-10">
@@ -1224,6 +1445,7 @@ export default function App() {
         />
       )}
 
+      {globalModalsNode}
       {toastNode}
       </div>
     </div>

@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Globe,
   Heart,
-  LayoutDashboard,
-  LogOut,
   MapPin,
   Menu,
   Monitor,
@@ -25,6 +23,8 @@ import {
   Zap,
 } from 'lucide-react';
 import PastelBrandLogo from './PastelBrandLogo';
+import GoogleAuthControls from './GoogleAuthControls';
+import VerifiedOpportunitiesFeed from './VerifiedOpportunitiesFeed';
 import { CompanyVerificationBadge } from './Badges';
 import { isJobExpired } from '../utils/matching';
 
@@ -50,6 +50,18 @@ export default function LandingHome({
   onOpenOpportunity,
   onOpenCompany,
   onLaunchSearch,
+  authUser,
+  onGoogleSignIn,
+  onOpenProfile,
+  onSignOut,
+  liveOpportunities = [],
+  liveOpportunitiesLoading = false,
+  liveOpportunitiesError = null,
+  onRefreshOpportunities,
+  candidateProfile,
+  userApplications = [],
+  applyingOpportunityId = null,
+  onApplyOpportunity,
 }) {
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
@@ -293,53 +305,14 @@ export default function LandingHome({
               </button>
             </nav>
 
-            <div className="flex items-center gap-3 sm:gap-5">
-              {session ? (
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(`${session.role}-portal`)}
-                    className="btn-press inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#06B6D4] px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-[0_8px_22px_-6px_rgba(79,70,229,0.5)] sm:px-4 sm:py-2 sm:text-xs"
-                  >
-                    <LayoutDashboard className="h-3.5 w-3.5" />
-                    <span className="capitalize">{session.role} Portal</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    title="Logout"
-                    className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-transparent text-slate-700 backdrop-blur-[2px] transition-colors hover:border-red-300 hover:bg-white/15 hover:text-red-500 sm:inline-flex"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="hidden items-center gap-4 sm:flex lg:gap-5">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('login')}
-                      className="text-sm font-medium text-[#1E293B] transition-colors hover:text-[#4F46E5]"
-                    >
-                      Log in
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('signup')}
-                      className="btn-press inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#8B2CF5] via-[#4F46E5] to-[#06B6D4] px-5 py-2 text-xs font-semibold text-white shadow-[0_10px_26px_-6px_rgba(79,70,229,0.56),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:brightness-105 sm:text-sm"
-                    >
-                      Create profile <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('signup')}
-                    className="btn-press inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#8B2CF5] via-[#4F46E5] to-[#06B6D4] px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(79,70,229,0.52)] sm:hidden"
-                  >
-                    Create profile <ArrowRight className="h-3 w-3" />
-                  </button>
-                </>
-              )}
+            <div className="flex items-center gap-2 sm:gap-3">
+              <GoogleAuthControls
+                authUser={authUser}
+                onGoogleSignIn={onGoogleSignIn}
+                onOpenProfile={onOpenProfile}
+                onSignOut={onSignOut || onLogout}
+                compact
+              />
 
               <button
                 type="button"
@@ -377,30 +350,24 @@ export default function LandingHome({
                   </button>
                 ))}
               </div>
-              {!session && (
-                <div className="mt-3 flex gap-2 border-t border-white/40 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onNavigate('login');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="flex-1 rounded-full border border-white/55 bg-transparent py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white/15"
-                  >
-                    Log in
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onNavigate('signup');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="flex-1 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] py-2 text-xs font-semibold text-white"
-                  >
-                    Create profile →
-                  </button>
-                </div>
-              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
+                <GoogleAuthControls
+                  authUser={authUser}
+                  onGoogleSignIn={() => {
+                    onGoogleSignIn?.();
+                    setMobileMenuOpen(false);
+                  }}
+                  onOpenProfile={() => {
+                    onOpenProfile?.();
+                    setMobileMenuOpen(false);
+                  }}
+                  onSignOut={() => {
+                    (onSignOut || onLogout)?.();
+                    setMobileMenuOpen(false);
+                  }}
+                  compact
+                />
+              </div>
             </div>
           )}
         </header>
@@ -777,8 +744,22 @@ export default function LandingHome({
         </div>
       </div>
 
-      {/* Featured Jobs, Internships & Verified Companies Showcase */}
+      {/* Live Supabase Verified Opportunities Feed + Featured Showcase */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] space-y-12 px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
+        <VerifiedOpportunitiesFeed
+          opportunities={liveOpportunities}
+          loading={liveOpportunitiesLoading}
+          error={liveOpportunitiesError}
+          onRefresh={onRefreshOpportunities}
+          authUser={authUser}
+          profile={candidateProfile}
+          applications={userApplications}
+          applyingId={applyingOpportunityId}
+          onApply={onApplyOpportunity}
+          onOpenProfile={onOpenProfile}
+          onPromptGoogleSignIn={onGoogleSignIn}
+        />
+
         {/* FEATURED JOBS */}
         {featuredJobs.length > 0 && (
           <section className="space-y-4">
