@@ -704,7 +704,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       target: 'companies',
       span: 'md:col-span-3',
       highlight: true,
-      ring: 'border-emerald-200 bg-emerald-50/80 text-emerald-700',
+      ring: 'border-emerald-400/45 bg-emerald-500/10 text-emerald-700',
     },
     {
       icon: Clock,
@@ -714,7 +714,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       target: 'jobs',
       span: 'md:col-span-3',
       highlight: true,
-      ring: 'border-rose-200 bg-rose-50/80 text-rose-700',
+      ring: 'border-rose-400/45 bg-rose-500/10 text-rose-700',
     },
     {
       icon: Target,
@@ -723,7 +723,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       desc: 'Compares your CGPA, batch year, and technical stack against role requirements before you spend time applying.',
       target: 'jobs',
       span: 'md:col-span-2',
-      ring: 'border-sky-200 bg-sky-50/80 text-sky-700',
+      ring: 'border-sky-400/45 bg-sky-500/10 text-sky-700',
     },
     {
       icon: TrendingUp,
@@ -732,7 +732,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       desc: 'Follow every application across Applied, Shortlisted, Interview, Offer, and Rejected.',
       target: session?.role === 'student' ? 'student-portal' : 'login',
       span: 'md:col-span-2',
-      ring: 'border-violet-200 bg-violet-50/80 text-violet-700',
+      ring: 'border-violet-400/45 bg-violet-500/10 text-violet-700',
     },
     {
       icon: GraduationCap,
@@ -741,7 +741,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       desc: 'Explicit Paid vs Unpaid fellowship badges, duration, work mode, and mentor details on every internship.',
       target: 'internships',
       span: 'md:col-span-2',
-      ring: 'border-amber-200 bg-amber-50/80 text-amber-700',
+      ring: 'border-amber-400/45 bg-amber-500/10 text-amber-700',
     },
     {
       icon: Sparkles,
@@ -750,7 +750,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       desc: 'Spot exact missing skills for target engineering roles and receive tailored resume keywords & profile recommendations.',
       target: session?.role === 'student' ? 'student-portal' : 'login',
       span: 'md:col-span-3',
-      ring: 'border-fuchsia-200 bg-fuchsia-50/80 text-fuchsia-700',
+      ring: 'border-fuchsia-400/45 bg-fuchsia-500/10 text-fuchsia-700',
     },
     {
       icon: Radar,
@@ -759,7 +759,7 @@ export function CareerToolsPage({ onNavigate, session }) {
       desc: 'Discover verified nearby jobs and internships filtered by city, district, and hybrid/on-site work mode.',
       target: session?.role === 'student' ? 'student-portal' : 'jobs',
       span: 'md:col-span-3',
-      ring: 'border-cyan-200 bg-cyan-50/80 text-cyan-700',
+      ring: 'border-cyan-400/45 bg-cyan-500/10 text-cyan-700',
     },
   ];
 

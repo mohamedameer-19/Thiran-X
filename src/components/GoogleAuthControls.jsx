@@ -28,7 +28,7 @@ export default function GoogleAuthControls({
         <button
           type="button"
           onClick={onOpenProfile}
-          className="btn-press inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/45 py-1 pr-3 pl-1 text-xs font-semibold text-[#0F172A] shadow-xs backdrop-blur-md transition-colors hover:border-indigo-300 hover:bg-white/75"
+          className="btn-press inline-flex items-center gap-2 rounded-full border border-white/55 bg-transparent py-1 pr-3 pl-1 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:border-indigo-300/70 hover:bg-white/15"
         >
           {avatarUrl ? (
             <img
@@ -42,7 +42,7 @@ export default function GoogleAuthControls({
             </span>
           )}
           <span className="hidden max-w-[120px] truncate sm:inline">{fullName}</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50/90 px-2 py-0.5 text-[11px] font-bold text-[#4F46E5]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-bold text-[#4F46E5]">
             <User className="h-3 w-3" />
             Profile
           </span>
@@ -50,7 +50,7 @@ export default function GoogleAuthControls({
         <button
           type="button"
           onClick={onSignOut}
-          className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/65 bg-white/35 px-3 py-1.5 text-xs font-semibold text-[#334155] backdrop-blur-md transition-colors hover:border-rose-300 hover:bg-rose-50/80 hover:text-rose-600"
+          className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-transparent px-3 py-1.5 text-xs font-semibold text-[#334155] backdrop-blur-sm transition-colors hover:border-rose-300/70 hover:bg-rose-500/10 hover:text-rose-600"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span className={compact ? 'hidden sm:inline' : 'inline'}>Sign Out</span>

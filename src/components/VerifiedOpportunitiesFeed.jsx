@@ -236,7 +236,7 @@ export default function VerifiedOpportunitiesFeed({
 
         <div className="flex flex-wrap items-center gap-2">
           {authUser && recommendedCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED]/12 to-[#0EA5E9]/12 px-3.5 py-2 text-xs font-bold text-[#4F46E5] ring-1 ring-indigo-200/80">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300/55 bg-indigo-500/[0.08] px-3.5 py-2 text-xs font-bold text-[#4F46E5] backdrop-blur-[3px]">
               <Sparkles className="h-3.5 w-3.5" />
               {recommendedCount} Top Recommended
             </span>
@@ -245,7 +245,7 @@ export default function VerifiedOpportunitiesFeed({
             <button
               type="button"
               onClick={onOpenProfile}
-              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/55 px-4 py-2 text-xs font-semibold text-[#3730A3] backdrop-blur-md transition-colors hover:border-indigo-400 hover:bg-white/80"
+              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-transparent px-4 py-2 text-xs font-semibold text-[#3730A3] backdrop-blur-[3px] transition-colors hover:border-indigo-400/70 hover:bg-white/15"
             >
               <Target className="h-3.5 w-3.5" />
               {userSkills.length > 0
@@ -257,7 +257,7 @@ export default function VerifiedOpportunitiesFeed({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/65 bg-white/35 px-3.5 py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-md transition-colors hover:bg-white/60 disabled:opacity-60"
+            className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-transparent px-3.5 py-2 text-xs font-semibold text-[#0F172A] backdrop-blur-[3px] transition-colors hover:border-indigo-300/70 hover:bg-white/15 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -266,7 +266,7 @@ export default function VerifiedOpportunitiesFeed({
       </div>
 
       {/* Filter & Sort Panel */}
-      <div className="space-y-3 rounded-2xl border border-white/60 bg-white/30 p-3.5 backdrop-blur-md sm:p-4">
+      <div className="space-y-3 rounded-[28px] border border-white/50 bg-transparent p-3.5 shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[4px] sm:p-4">
         {/* Row 1: Opportunity Type + Work Mode Shortlist Pills */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -284,7 +284,7 @@ export default function VerifiedOpportunitiesFeed({
                     className={`btn-press rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                       active
                         ? 'bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#2563EB] text-white shadow-[0_6px_16px_-4px_rgba(79,70,229,0.45)]'
-                        : 'border border-white/70 bg-white/45 text-[#1E293B] hover:border-indigo-300 hover:bg-white/70'
+                        : 'border border-white/55 bg-transparent text-[#334155] backdrop-blur-md hover:border-indigo-300/70 hover:bg-white/15 hover:text-[#0F172A]'
                     }`}
                   >
                     {type}
@@ -309,7 +309,7 @@ export default function VerifiedOpportunitiesFeed({
                     className={`btn-press inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                       active
                         ? 'bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] text-white shadow-[0_6px_16px_-4px_rgba(79,70,229,0.45)]'
-                        : 'border border-white/70 bg-white/45 text-[#1E293B] hover:border-indigo-300 hover:bg-white/70'
+                        : 'border border-white/55 bg-transparent text-[#334155] backdrop-blur-md hover:border-indigo-300/70 hover:bg-white/15 hover:text-[#0F172A]'
                     }`}
                   >
                     {mode !== 'All' && <WorkModeIcon mode={mode} />}
@@ -322,7 +322,7 @@ export default function VerifiedOpportunitiesFeed({
         </div>
 
         {/* Row 2: Domain Filter + Sort Dropdown */}
-        <div className="flex flex-col gap-3 border-t border-white/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t border-white/45 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="poc-domain-filter"
@@ -335,10 +335,10 @@ export default function VerifiedOpportunitiesFeed({
                 id="poc-domain-filter"
                 value={domainFilter}
                 onChange={(e) => setDomainFilter(e.target.value)}
-                className="appearance-none rounded-full border border-white/75 bg-white/60 py-1.5 pr-8 pl-3.5 text-xs font-semibold text-[#0F172A] backdrop-blur-sm focus:border-[#4F46E5] focus:outline-none"
+                className="appearance-none rounded-full border border-white/55 bg-transparent py-1.5 pr-8 pl-3.5 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:bg-white/12 focus:border-[#4F46E5] focus:outline-none"
               >
                 {DOMAIN_FILTERS.map((domain) => (
-                  <option key={domain} value={domain}>
+                  <option key={domain} value={domain} className="bg-white text-[#0F172A]">
                     {domain}
                   </option>
                 ))}
@@ -359,10 +359,10 @@ export default function VerifiedOpportunitiesFeed({
                 id="poc-sort-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="appearance-none rounded-full border border-white/75 bg-white/60 py-1.5 pr-8 pl-3.5 text-xs font-semibold text-[#0F172A] backdrop-blur-sm focus:border-[#4F46E5] focus:outline-none"
+                className="appearance-none rounded-full border border-white/55 bg-transparent py-1.5 pr-8 pl-3.5 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:bg-white/12 focus:border-[#4F46E5] focus:outline-none"
               >
                 {SORT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
+                  <option key={opt.id} value={opt.id} className="bg-white text-[#0F172A]">
                     {opt.label}
                   </option>
                 ))}
@@ -380,7 +380,7 @@ export default function VerifiedOpportunitiesFeed({
       <div
         role="region"
         aria-label="Verification and expiry shield status"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/65 px-4 py-2.5 text-xs font-semibold text-emerald-800 backdrop-blur-md"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/[0.06] px-4 py-2.5 text-xs font-semibold text-emerald-800 backdrop-blur-[4px]"
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -389,7 +389,7 @@ export default function VerifiedOpportunitiesFeed({
         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
           {displayedItems.length} Active Verified
           {(shieldedUnverifiedCount > 0 || shieldedExpiredCount > 0) && (
-            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-200/90">
+            <span className="rounded-full border border-emerald-400/45 bg-transparent px-2 py-0.5 text-[10px] font-bold text-emerald-800">
               {shieldedUnverifiedCount + shieldedExpiredCount} Auto-Hidden
             </span>
           )}
@@ -402,14 +402,14 @@ export default function VerifiedOpportunitiesFeed({
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="h-72 animate-pulse rounded-3xl border border-white/60 bg-white/30 p-6 backdrop-blur-md"
+              className="h-72 animate-pulse rounded-3xl border border-white/50 bg-transparent p-6 backdrop-blur-[4px]"
             >
-              <div className="h-4 w-32 rounded bg-indigo-200/50" />
-              <div className="mt-4 h-6 w-2/3 rounded bg-indigo-200/60" />
-              <div className="mt-3 h-4 w-1/2 rounded bg-slate-200/60" />
+              <div className="h-4 w-32 rounded bg-indigo-200/40" />
+              <div className="mt-4 h-6 w-2/3 rounded bg-indigo-200/50" />
+              <div className="mt-3 h-4 w-1/2 rounded bg-slate-200/50" />
               <div className="mt-6 flex gap-2">
-                <div className="h-6 w-16 rounded-full bg-indigo-100/70" />
-                <div className="h-6 w-20 rounded-full bg-indigo-100/70" />
+                <div className="h-6 w-16 rounded-full bg-indigo-100/50" />
+                <div className="h-6 w-20 rounded-full bg-indigo-100/50" />
               </div>
             </div>
           ))}
@@ -418,7 +418,7 @@ export default function VerifiedOpportunitiesFeed({
 
       {/* Error State */}
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-xs text-rose-800 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/45 bg-rose-500/[0.06] p-4 text-xs text-rose-800 backdrop-blur-[4px]">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -426,7 +426,7 @@ export default function VerifiedOpportunitiesFeed({
           <button
             type="button"
             onClick={onRefresh}
-            className="rounded-full border border-rose-300 bg-white px-3 py-1 font-semibold text-rose-700 hover:bg-rose-50"
+            className="rounded-full border border-rose-400/60 bg-transparent px-3 py-1 font-semibold text-rose-700 hover:bg-rose-500/10"
           >
             Try Again
           </button>
@@ -435,7 +435,7 @@ export default function VerifiedOpportunitiesFeed({
 
       {/* Empty State */}
       {!loading && !error && displayedItems.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-indigo-300/70 bg-white/25 p-10 text-center backdrop-blur-md">
+        <div className="rounded-3xl border border-dashed border-indigo-300/60 bg-transparent p-10 text-center backdrop-blur-[4px]">
           <Briefcase className="mx-auto h-8 w-8 text-[#4F46E5]/70" />
           <p className="mt-3 font-display text-base font-bold text-[#0F172A]">
             No active verified opportunities match your filters
@@ -489,10 +489,10 @@ export default function VerifiedOpportunitiesFeed({
             return (
               <article
                 key={opp.id}
-                className={`card-interactive flex h-full flex-col justify-between rounded-3xl border p-5 backdrop-blur-md transition-all sm:p-6 ${
+                className={`card-interactive flex h-full flex-col justify-between rounded-3xl border p-5 backdrop-blur-[4px] transition-all sm:p-6 ${
                   topRecommended
-                    ? 'border-indigo-400/80 bg-white/45 shadow-[0_18px_40px_-16px_rgba(79,70,229,0.28)] ring-1 ring-indigo-300/60 hover:bg-white/58'
-                    : 'border-white/60 bg-white/35 shadow-[0_14px_34px_-18px_rgba(79,70,229,0.2)] hover:border-indigo-300/90 hover:bg-white/50'
+                    ? 'border-indigo-400/65 bg-indigo-500/[0.04] shadow-[0_14px_30px_-16px_rgba(79,70,229,0.22)] ring-1 ring-indigo-300/45 hover:bg-white/14'
+                    : 'border-white/50 bg-transparent shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] hover:border-indigo-300/70 hover:bg-white/14'
                 }`}
               >
                 <div className="space-y-4">
@@ -509,19 +509,19 @@ export default function VerifiedOpportunitiesFeed({
                           </h3>
                           <span
                             title="Trust Score (0–100)"
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                               trustScore >= 85
-                                ? 'bg-emerald-50/95 text-emerald-700 ring-emerald-200/90'
+                                ? 'border-emerald-400/45 bg-emerald-500/[0.08] text-emerald-700'
                                 : trustScore >= 60
-                                  ? 'bg-indigo-50/95 text-indigo-700 ring-indigo-200/90'
-                                  : 'bg-amber-50/95 text-amber-800 ring-amber-200/90'
+                                  ? 'border-indigo-400/45 bg-indigo-500/[0.08] text-indigo-700'
+                                  : 'border-amber-400/45 bg-amber-500/[0.08] text-amber-800'
                             }`}
                           >
                             <ShieldCheck className="h-3 w-3" />
                             Trust {trustScore}/100
                           </span>
                           {rating && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50/90 px-2 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200/80">
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/40 bg-amber-500/[0.08] px-2 py-0.5 text-[11px] font-bold text-amber-700">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
                               {rating}/5
                             </span>
@@ -530,19 +530,19 @@ export default function VerifiedOpportunitiesFeed({
 
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                           {company.iso_certified && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50/90 px-2 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/[0.08] px-2 py-0.5 font-semibold text-emerald-700">
                               <Award className="h-3 w-3" /> ISO Certified
                             </span>
                           )}
                           {company.startuptn_registered && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50/90 px-2 py-0.5 font-semibold text-indigo-700 ring-1 ring-indigo-200/80">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-500/[0.08] px-2 py-0.5 font-semibold text-indigo-700">
                               <Sparkles className="h-3 w-3" /> StartupTN
                             </span>
                           )}
                           <button
                             type="button"
                             onClick={() => setOpenReportId(isReportOpen ? null : opp.id)}
-                            className="inline-flex items-center gap-1 rounded-full border border-indigo-200/80 bg-white/70 px-2.5 py-0.5 font-semibold text-[#4F46E5] transition-colors hover:border-indigo-400 hover:bg-white"
+                            className="inline-flex items-center gap-1 rounded-full border border-indigo-300/55 bg-transparent px-2.5 py-0.5 font-semibold text-[#4F46E5] transition-colors hover:border-indigo-400 hover:bg-white/15"
                           >
                             <FileCheck2 className="h-3 w-3" />
                             Verification Report
@@ -565,15 +565,15 @@ export default function VerifiedOpportunitiesFeed({
                       )}
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                             opp.opportunity_type === 'Internship'
-                              ? 'bg-violet-100/90 text-violet-700'
-                              : 'bg-blue-100/90 text-blue-700'
+                              ? 'border-violet-400/40 bg-violet-500/[0.08] text-violet-700'
+                              : 'border-blue-400/40 bg-blue-500/[0.08] text-blue-700'
                           }`}
                         >
                           {opp.opportunity_type || 'Role'}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-white/75 bg-white/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#334155]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/55 bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-[#334155]">
                           <WorkModeIcon mode={opp.work_mode} />
                           {opp.work_mode || 'Flexible'}
                         </span>
@@ -583,8 +583,8 @@ export default function VerifiedOpportunitiesFeed({
 
                   {/* Expandable Verification Report Popover Panel */}
                   {isReportOpen && (
-                    <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-white/80 p-3.5 shadow-sm backdrop-blur-md">
-                      <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
+                    <div className="space-y-2 rounded-2xl border border-emerald-400/40 bg-white/12 p-3.5 shadow-sm backdrop-blur-md">
+                      <div className="flex items-center justify-between border-b border-emerald-300/40 pb-2">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                           <ShieldCheck className="h-3.5 w-3.5" />
                           Company Verification Report
@@ -610,7 +610,7 @@ export default function VerifiedOpportunitiesFeed({
                         </span>
                       </div>
                       {linkedinUrl && (
-                        <div className="flex items-center justify-between gap-2 border-t border-emerald-100 pt-2 text-xs">
+                        <div className="flex items-center justify-between gap-2 border-t border-emerald-300/40 pt-2 text-xs">
                           <span className="text-[#334155]">Verified LinkedIn</span>
                           <a
                             href={linkedinUrl}
@@ -637,10 +637,10 @@ export default function VerifiedOpportunitiesFeed({
                     {opp.domain && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                             domainMatches
-                              ? 'bg-indigo-100/90 text-indigo-800 ring-1 ring-indigo-300'
-                              : 'bg-white/60 text-[#475569] ring-1 ring-slate-200/80'
+                              ? 'border-indigo-400/55 bg-indigo-500/10 text-indigo-800'
+                              : 'border-white/55 bg-transparent text-[#475569]'
                           }`}
                         >
                           <Target className="h-3 w-3" />
@@ -664,10 +664,10 @@ export default function VerifiedOpportunitiesFeed({
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       {opp.open_interview_date && interviewCountdown && (
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                             interviewDays !== null && interviewDays <= 7
-                              ? 'bg-violet-50/95 text-violet-700 ring-violet-200/90'
-                              : 'bg-sky-50/95 text-sky-700 ring-sky-200/90'
+                              ? 'border-violet-400/45 bg-violet-500/[0.08] text-violet-700'
+                              : 'border-sky-400/45 bg-sky-500/[0.08] text-sky-700'
                           }`}
                         >
                           <CalendarCheck className="h-3.5 w-3.5" />
@@ -679,10 +679,10 @@ export default function VerifiedOpportunitiesFeed({
                       )}
                       {opp.deadline && deadlineCountdown && (
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                             deadlineDays !== null && deadlineDays <= 7
-                              ? 'bg-rose-50/95 text-rose-700 ring-rose-200/90'
-                              : 'bg-amber-50/95 text-amber-800 ring-amber-200/90'
+                              ? 'border-rose-400/45 bg-rose-500/[0.08] text-rose-700'
+                              : 'border-amber-400/45 bg-amber-500/[0.08] text-amber-800'
                           }`}
                         >
                           <CalendarClock className="h-3.5 w-3.5" />
@@ -706,12 +706,12 @@ export default function VerifiedOpportunitiesFeed({
                         return (
                           <span
                             key={skill}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                               isMatched
-                                ? 'bg-emerald-50/95 text-emerald-700 ring-1 ring-emerald-200/90'
+                                ? 'border-emerald-400/45 bg-emerald-500/[0.08] text-emerald-700'
                                 : isMissing
-                                  ? 'bg-rose-50/95 text-rose-700 ring-1 ring-rose-200/90'
-                                  : 'border border-indigo-200/70 bg-white/55 text-[#3730A3]'
+                                  ? 'border-rose-400/45 bg-rose-500/[0.08] text-rose-700'
+                                  : 'border-indigo-300/55 bg-transparent text-[#3730A3]'
                             }`}
                           >
                             {isMatched ? `✓ ${skill}` : isMissing ? `✕ ${skill}` : skill}
@@ -721,7 +721,7 @@ export default function VerifiedOpportunitiesFeed({
                     </div>
 
                     {authUser && (
-                      <div className="rounded-2xl border border-white/75 bg-white/50 p-3">
+                      <div className="rounded-2xl border border-white/50 bg-white/[0.06] p-3 backdrop-blur-[2px]">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="font-semibold text-[#334155]">
                             Skill-Gap Match ({match.matchedSkills.length}/{requiredSkills.length}{' '}
@@ -739,7 +739,7 @@ export default function VerifiedOpportunitiesFeed({
                             {match.matchPercent}% match
                           </span>
                         </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100/80">
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-500/15">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
                               match.matchPercent >= 70
@@ -783,7 +783,7 @@ export default function VerifiedOpportunitiesFeed({
                 </div>
 
                 {/* Action Footer */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100/80 pt-4">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/45 pt-4">
                   {!authUser ? (
                     <span className="text-[11px] font-medium text-[#475569]">
                       Log in to see your Skill-Gap Match % &amp; apply.
@@ -792,7 +792,7 @@ export default function VerifiedOpportunitiesFeed({
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" />
                       Status:{' '}
-                      <strong className="rounded-full bg-emerald-50 px-2.5 py-0.5 ring-1 ring-emerald-200/80">
+                      <strong className="rounded-full border border-emerald-400/45 bg-emerald-500/[0.08] px-2.5 py-0.5">
                         {application.status || 'Applied'}
                       </strong>
                     </span>
@@ -806,7 +806,7 @@ export default function VerifiedOpportunitiesFeed({
                     <button
                       type="button"
                       disabled
-                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-5 py-2 text-xs font-bold text-emerald-700 opacity-90"
+                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/[0.08] px-5 py-2 text-xs font-bold text-emerald-700 opacity-90"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Applied
