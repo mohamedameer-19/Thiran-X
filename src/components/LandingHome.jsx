@@ -53,6 +53,7 @@ export default function LandingHome({
   authUser,
   onGoogleSignIn,
   onOpenProfile,
+  onPostOpportunity,
   onSignOut,
   liveOpportunities = [],
   liveOpportunitiesLoading = false,
@@ -310,6 +311,7 @@ export default function LandingHome({
                 authUser={authUser}
                 onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
+                onPostOpportunity={onPostOpportunity}
                 onSignOut={onSignOut || onLogout}
                 compact
               />
@@ -359,6 +361,10 @@ export default function LandingHome({
                   }}
                   onOpenProfile={() => {
                     onOpenProfile?.();
+                    setMobileMenuOpen(false);
+                  }}
+                  onPostOpportunity={() => {
+                    onPostOpportunity?.();
                     setMobileMenuOpen(false);
                   }}
                   onSignOut={() => {

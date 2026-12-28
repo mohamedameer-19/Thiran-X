@@ -421,6 +421,121 @@ export async function fetchVerifiedOpportunities() {
   return { data: Array.isArray(data) ? data : [], error: null };
 }
 
+export async function fetchVerifiedCompanies() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { data: [], error: 'Supabase environment variables are not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .eq('verification_status', 'Verified')
+    .order('name', { ascending: true });
+
+  if (error) {
+    return { data: [], error: error.message || 'Unable to load verified companies.' };
+  }
+
+  const verifiedOnly = (Array.isArray(data) ? data : []).filter(
+    (c) => String(c?.verification_status || '').trim() === 'Verified'
+  );
+  return { data: verifiedOnly, error: null };
+}
+
+export async function createVerifiedOpportunity(input, verifiedCompanies = []) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session?.user) {
+    throw new Error('Please sign in to post an opportunity.');
+  }
+
+  const companyId = String(input?.company_id || '').trim();
+  const matchedCompany = verifiedCompanies.find(
+    (c) => c.id === companyId && String(c.verification_status || '').trim() === 'Verified'
+  );
+  if (!companyId || (verifiedCompanies.length > 0 && !matchedCompany)) {
+    throw new Error('Please select a verified company from the list.');
+  }
+
+  const title = String(input?.title || '').trim();
+  if (title.length < 3) {
+    throw new Error('Opportunity title must be at least 3 characters.');
+  }
+
+  const opportunityType = input?.opportunity_type === 'Job' ? 'Job' : 'Internship';
+  const workMode = ['Remote', 'Hybrid', 'On-site'].includes(input?.work_mode)
+    ? input.work_mode
+    : 'Hybrid';
+  const domain = DOMAIN_FILTERS.filter((d) => d !== 'All').includes(input?.domain)
+    ? input.domain
+    : 'Frontend & UI/UX';
+
+  const location = String(input?.location || '').trim();
+  if (!location) {
+    throw new Error('Please enter a location.');
+  }
+
+  const stipendOrSalary = String(input?.stipend_or_salary || '').trim();
+  if (!stipendOrSalary) {
+    throw new Error('Please enter a stipend or salary.');
+  }
+
+  const requiredSkills = normalizeSkillList(input?.required_skills);
+  if (requiredSkills.length === 0) {
+    throw new Error('Please add at least one required skill.');
+  }
+
+  const deadline = String(input?.deadline || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) {
+    throw new Error('Please choose a valid application deadline date.');
+  }
+  if (isDatePast(deadline)) {
+    throw new Error('Application deadline cannot be in the past.');
+  }
+
+  const openInterviewRaw = String(input?.open_interview_date || '').trim();
+  let openInterviewDate = null;
+  if (openInterviewRaw) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(openInterviewRaw)) {
+      throw new Error('Please choose a valid open interview date.');
+    }
+    if (isDatePast(openInterviewRaw)) {
+      throw new Error('Open interview date cannot be in the past.');
+    }
+    openInterviewDate = openInterviewRaw;
+  }
+
+  const payload = {
+    company_id: companyId,
+    title,
+    opportunity_type: opportunityType,
+    type: opportunityType,
+    work_mode: workMode,
+    domain,
+    location,
+    stipend_or_salary: stipendOrSalary,
+    required_skills: requiredSkills,
+    deadline,
+    open_interview_date: openInterviewDate,
+    is_active: true,
+  };
+
+  const { data, error } = await supabase
+    .from('opportunities')
+    .insert(payload)
+    .select('*, companies(*)')
+    .single();
+
+  if (error) {
+    throw new Error(error.message || 'Unable to publish opportunity.');
+  }
+
+  return data;
+}
+
 // --- 3. Candidate Profile (Protected, scoped by id = user.id) ---
 
 export async function fetchCandidateProfile(userId) {

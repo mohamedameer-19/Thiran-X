@@ -1,11 +1,12 @@
 import React from 'react';
-import { ArrowRight, LogOut, User } from 'lucide-react';
+import { ArrowRight, LogOut, Plus, User } from 'lucide-react';
 import { getAvatarFromUser, getDisplayNameFromUser } from '../services/thiranSupabaseService';
 
 export default function GoogleAuthControls({
   authUser,
   onNavigate,
   onOpenProfile,
+  onPostOpportunity,
   onSignOut,
   compact = false,
 }) {
@@ -13,7 +14,17 @@ export default function GoogleAuthControls({
     const avatarUrl = getAvatarFromUser(authUser);
     const fullName = getDisplayNameFromUser(authUser);
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {onPostOpportunity && (
+          <button
+            type="button"
+            onClick={onPostOpportunity}
+            className="btn-press inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-3 py-1.5 text-[11px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(79,70,229,0.5)] transition-all hover:brightness-105 sm:px-3.5 sm:text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Post Opportunity</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenProfile}

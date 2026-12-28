@@ -25,6 +25,7 @@ export default function Navbar({
   authUser,
   onGoogleSignIn,
   onOpenProfile,
+  onPostOpportunity,
   onSignOut,
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -123,6 +124,7 @@ export default function Navbar({
                 authUser={authUser}
                 onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
+                onPostOpportunity={onPostOpportunity}
                 onSignOut={onSignOut || onLogout}
               />
             </div>
@@ -214,6 +216,10 @@ export default function Navbar({
                 }}
                 onOpenProfile={() => {
                   onOpenProfile?.();
+                  setMobileMenuOpen(false);
+                }}
+                onPostOpportunity={() => {
+                  onPostOpportunity?.();
                   setMobileMenuOpen(false);
                 }}
                 onSignOut={() => {

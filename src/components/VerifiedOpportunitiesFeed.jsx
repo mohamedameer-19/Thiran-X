@@ -376,6 +376,26 @@ export default function VerifiedOpportunitiesFeed({
         </div>
       </div>
 
+      {/* Live Auto-Hide & Verification Shield Banner */}
+      <div
+        role="region"
+        aria-label="Verification and expiry shield status"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/65 px-4 py-2.5 text-xs font-semibold text-emerald-800 backdrop-blur-md"
+      >
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>Verified Companies Only • Expired &amp; Flagged Listings Auto-Hidden</span>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+          {displayedItems.length} Active Verified
+          {(shieldedUnverifiedCount > 0 || shieldedExpiredCount > 0) && (
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-200/90">
+              {shieldedUnverifiedCount + shieldedExpiredCount} Auto-Hidden
+            </span>
+          )}
+        </span>
+      </div>
+
       {/* Loading State */}
       {loading && opportunities.length === 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

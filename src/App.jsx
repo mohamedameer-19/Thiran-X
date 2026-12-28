@@ -9,6 +9,7 @@ import AdminConsole from './components/AdminConsole';
 import WelcomeSplash from './components/WelcomeSplash';
 import PastelAtmosphere from './components/PastelAtmosphere';
 import CandidateProfileModal from './components/CandidateProfileModal';
+import PostOpportunityModal from './components/PostOpportunityModal';
 import {
   AboutUsPage,
   CareerToolsPage,
@@ -30,6 +31,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   fetchCandidateProfile,
   fetchUserApplications,
+  fetchVerifiedCompanies,
   fetchVerifiedOpportunities,
   signOutLocal,
   startGoogleSignIn,
@@ -246,6 +248,9 @@ export default function App() {
   const [applyingOpportunityId, setApplyingOpportunityId] = useState(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileModalTab, setProfileModalTab] = useState('profile');
+  const [verifiedCompanies, setVerifiedCompanies] = useState([]);
+  const [verifiedCompaniesLoading, setVerifiedCompaniesLoading] = useState(false);
+  const [postOppModalOpen, setPostOppModalOpen] = useState(false);
   const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
 
   const pushRouteUrl = (nextPage, jobId = selectedJobId, companyId = selectedCompanyId) => {
@@ -301,6 +306,18 @@ export default function App() {
     }
   };
 
+  const loadVerifiedCompanies = async () => {
+    setVerifiedCompaniesLoading(true);
+    try {
+      const { data } = await fetchVerifiedCompanies();
+      setVerifiedCompanies(Array.isArray(data) ? data : []);
+    } catch {
+      setVerifiedCompanies([]);
+    } finally {
+      setVerifiedCompaniesLoading(false);
+    }
+  };
+
   const loadProtectedUserData = async (userId) => {
     if (!userId) {
       setCandidateProfile(null);
@@ -334,8 +351,9 @@ export default function App() {
       }
     };
 
-    // Always load public Verified Opportunities Feed from Supabase
+    // Always load public Verified Opportunities Feed & Verified Companies from Supabase
     loadLiveOpportunities();
+    loadVerifiedCompanies();
 
     if (isSupabaseConfigured && supabase) {
       supabase.auth
@@ -615,6 +633,16 @@ export default function App() {
     setProfileModalOpen(true);
   };
 
+  const handleOpenPostOpportunity = () => {
+    if (!authUser) {
+      notify('Please sign in to post a verified opportunity.');
+      navigate('login');
+      return;
+    }
+    setPostOppModalOpen(true);
+    loadVerifiedCompanies();
+  };
+
   const handleSaveCandidateProfile = async ({
     skills,
     resume_text,
@@ -679,6 +707,7 @@ export default function App() {
     setCandidateProfile(null);
     setUserApplications([]);
     setProfileModalOpen(false);
+    setPostOppModalOpen(false);
     setSession(null);
     saveSession(null);
     setPage('home');
@@ -1052,6 +1081,17 @@ export default function App() {
         onSaveProfile={handleSaveCandidateProfile}
         initialTab={profileModalTab}
       />
+      <PostOpportunityModal
+        open={postOppModalOpen}
+        onClose={() => setPostOppModalOpen(false)}
+        verifiedCompanies={verifiedCompanies}
+        companiesLoading={verifiedCompaniesLoading}
+        onRefreshCompanies={loadVerifiedCompanies}
+        onCreated={async (created) => {
+          await loadLiveOpportunities();
+          notify(`Published "${created?.title || 'Opportunity'}" to the live verified feed.`);
+        }}
+      />
       {googleOAuthModalUrl && (
         <div
           role="dialog"
@@ -1265,6 +1305,7 @@ export default function App() {
               authUser={authUser}
               onGoogleSignIn={handleGoogleSignIn}
               onOpenProfile={() => handleOpenProfile('profile')}
+              onPostOpportunity={handleOpenPostOpportunity}
               onSignOut={handleLogout}
               liveOpportunities={liveOpportunities}
               liveOpportunitiesLoading={liveOpportunitiesLoading}
@@ -1310,6 +1351,7 @@ export default function App() {
         authUser={authUser}
         onGoogleSignIn={handleGoogleSignIn}
         onOpenProfile={() => handleOpenProfile('profile')}
+        onPostOpportunity={handleOpenPostOpportunity}
         onSignOut={handleLogout}
       />
 
