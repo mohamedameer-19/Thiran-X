@@ -15,11 +15,14 @@ import {
   User,
 } from 'lucide-react';
 import {
+  getEmailTypoSuggestion,
   loginWithCredentials,
   logoutSession,
   registerAccount,
+  resendVerificationEmail,
   resetPasswordForEmail,
   signInWithGoogle,
+  verifyEmailOtpCode,
   verifyMfaChallenge,
 } from '../services/authService';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -90,10 +93,25 @@ export default function AuthViews({
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
+  // Email verification challenge state (shown on signup or unverified login)
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('');
+  const [verifyOtpCode, setVerifyOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
+
+  const emailTypo = mode === 'signup' ? getEmailTypoSuggestion(email) : null;
+
   // Reset button state when returning via browser Back/Forward cache, focus, or mode change
   useEffect(() => {
     setGoogleLoading(false);
     setGoogleOAuthUrl('');
+    setPendingVerifyEmail('');
+    setVerifyOtpCode('');
     const resetGoogleState = () => setGoogleLoading(false);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') setGoogleLoading(false);
@@ -155,6 +173,52 @@ export default function AuthViews({
       }
       onAuthSuccess(result);
     } catch (err) {
+      if (err?.code === 'EMAIL_NOT_CONFIRMED') {
+        setPendingVerifyEmail(err.email || email.trim().toLowerCase());
+        setVerifyOtpCode('');
+        setError('');
+        setSuccessMsg('');
+        return;
+      }
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    if (!pendingVerifyEmail) return;
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const session = await verifyEmailOtpCode({
+        email: pendingVerifyEmail,
+        code: verifyOtpCode,
+        expectedRole: role,
+      });
+      setPendingVerifyEmail('');
+      setVerifyOtpCode('');
+      onAuthSuccess(session);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!pendingVerifyEmail || resendCooldown > 0) return;
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      await resendVerificationEmail(pendingVerifyEmail);
+      setResendCooldown(30);
+      setSuccessMsg(`Verification email resent to ${pendingVerifyEmail}.`);
+      onNotify?.('Verification email resent.');
+    } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
@@ -213,8 +277,11 @@ export default function AuthViews({
         newCompanyDomain: registerNewCompany ? newCompanyDomain : '',
       });
       if (result?.requiresEmailConfirmation) {
-        setSuccessMsg(result.message);
-        onNotify?.('Confirmation email sent. Please verify your inbox.');
+        setPendingVerifyEmail(result.email || email.trim().toLowerCase());
+        setVerifyOtpCode('');
+        setResendCooldown(30);
+        setSuccessMsg('');
+        onNotify?.('Verification email sent. Confirm your email to sign in.');
         return;
       }
       onAuthSuccess(result.session, result.extra);
@@ -325,7 +392,7 @@ export default function AuthViews({
 
         {/* Right Form Surface */}
         <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-lg sm:p-7">
-          {mode !== 'forgot-password' && !mfaChallenge && (
+          {mode !== 'forgot-password' && !mfaChallenge && !pendingVerifyEmail && (
             <div
               className={`mb-5 grid gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 ${
                 mode === 'signup' ? 'grid-cols-2' : 'grid-cols-3'
@@ -431,7 +498,103 @@ export default function AuthViews({
             </form>
           )}
 
-          {mode === 'login' && !mfaChallenge && (
+          {pendingVerifyEmail && !mfaChallenge && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-xl border border-amber-300/70 bg-amber-50/70 p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                  <Mail className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 text-xs">
+                  <p className="font-bold text-slate-900">Verify Your Email to Continue</p>
+                  <p className="mt-1 break-all text-slate-700">
+                    We sent a verification email to{' '}
+                    <strong className="text-slate-900">{pendingVerifyEmail}</strong>.
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-amber-800">
+                    Wrong or fake email? Click <strong>Use a different email</strong> below — unverified
+                    accounts cannot sign in.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                    Have a 6-digit verification code? Enter it here
+                  </label>
+                  <div className="relative mt-1">
+                    <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={verifyOtpCode}
+                      onChange={(e) => setVerifyOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="000000"
+                      className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 font-mono text-base font-bold tracking-[0.28em] text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading || verifyOtpCode.length !== 6}
+                  className="btn-accent btn-press flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold disabled:opacity-60"
+                >
+                  <span>{loading ? 'Verifying...' : 'Verify Code & Sign In'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+
+              <p className="text-center text-[11px] text-[var(--text-secondary)]">
+                Or open the confirmation link in your inbox, then sign in.
+              </p>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={loading || resendCooldown > 0}
+                  onClick={handleResendVerification}
+                  className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend email'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingVerifyEmail('');
+                    setVerifyOtpCode('');
+                    setEmail('');
+                    setError('');
+                    setSuccessMsg('');
+                    onNavigate('signup');
+                  }}
+                  className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold"
+                >
+                  Use a different email
+                </button>
+              </div>
+
+              <p className="text-center text-xs text-[var(--text-secondary)]">
+                Already clicked the link?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingVerifyEmail('');
+                    setVerifyOtpCode('');
+                    setError('');
+                    setSuccessMsg('');
+                    onNavigate('login');
+                  }}
+                  className="font-bold text-[var(--accent-text)] hover:underline"
+                >
+                  Go to Sign In
+                </button>
+              </p>
+            </div>
+          )}
+
+          {mode === 'login' && !mfaChallenge && !pendingVerifyEmail && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">
@@ -572,7 +735,7 @@ export default function AuthViews({
             </form>
           )}
 
-          {mode === 'signup' && (
+          {mode === 'signup' && !pendingVerifyEmail && (
             <form onSubmit={handleSignup} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">
@@ -604,6 +767,15 @@ export default function AuthViews({
                     placeholder="you@domain.com"
                     className="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                   />
+                  {emailTypo && (
+                    <button
+                      type="button"
+                      onClick={() => setEmail(emailTypo)}
+                      className="mt-1 text-left text-[11px] font-semibold text-amber-700 hover:underline"
+                    >
+                      Did you mean {emailTypo}?
+                    </button>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-secondary)]">

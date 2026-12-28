@@ -119,6 +119,67 @@ export function saveSession(session) {
   }
 }
 
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  'tempmail.com',
+  'temp-mail.org',
+  'mailinator.com',
+  'guerrillamail.com',
+  '10minutemail.com',
+  'yopmail.com',
+  'trashmail.com',
+  'sharklasers.com',
+  'fake.com',
+  'example.com',
+  'example.org',
+  'test.com',
+  'invalid.com',
+]);
+
+const EMAIL_TYPO_MAP = {
+  'gmial.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gnail.com': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gamil.com': 'gmail.com',
+  'yaho.com': 'yahoo.com',
+  'yahho.com': 'yahoo.com',
+  'outlok.com': 'outlook.com',
+  'outllok.com': 'outlook.com',
+  'hotmial.com': 'hotmail.com',
+  'homail.com': 'hotmail.com',
+};
+
+export function getEmailTypoSuggestion(email) {
+  const parts = String(email || '').trim().toLowerCase().split('@');
+  if (parts.length !== 2) return null;
+  const suggestion = EMAIL_TYPO_MAP[parts[1]];
+  return suggestion ? `${parts[0]}@${suggestion}` : null;
+}
+
+function validateSignupEmail(cleanEmail) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  const typo = getEmailTypoSuggestion(cleanEmail);
+  if (typo) {
+    throw new Error(`Did you mean ${typo}? Please fix your email address before registering.`);
+  }
+  const domain = cleanEmail.split('@')[1];
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    throw new Error('Please use a real personal, college, or work email address (disposable/fake emails are blocked).');
+  }
+}
+
+function createEmailNotConfirmedError(email) {
+  const err = new Error(
+    `Please verify ${email} before signing in. Open the confirmation link or enter the verification code sent to that inbox.`
+  );
+  err.code = 'EMAIL_NOT_CONFIRMED';
+  err.email = email;
+  return err;
+}
+
 function isSafeSvgDataUrl(url) {
   return typeof url === 'string' && url.startsWith('data:image/svg+xml');
 }
@@ -271,12 +332,21 @@ export async function loginWithCredentials({ email, password, expectedRole }) {
       password,
     });
     if (error) {
+      if (/email not confirmed/i.test(error.message || '')) {
+        throw createEmailNotConfirmedError(normalized);
+      }
       throw new Error(error.message || 'Unable to sign in. Check your email and password.');
     }
 
     const user = data?.user;
     if (!user) {
       throw new Error('Authentication did not return a valid account.');
+    }
+
+    // Explicitly block unverified accounts even if provider settings ever relax
+    if (!user.email_confirmed_at && !user.confirmed_at) {
+      await supabase.auth.signOut().catch(() => {});
+      throw createEmailNotConfirmedError(normalized);
     }
 
     // Check role match before MFA prompt or session entry
@@ -390,9 +460,7 @@ export async function registerAccount({
   if (!cleanName || cleanName.length < 2) {
     throw new Error('Full name must be at least 2 characters.');
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    throw new Error('Please enter a valid email address.');
-  }
+  validateSignupEmail(cleanEmail);
   if (!password || password.length < 8) {
     throw new Error('Password must be at least 8 characters long.');
   }
@@ -514,6 +582,58 @@ export async function resetPasswordForEmail({ email, newPassword }) {
   users[idx] = { ...users[idx], salt: newSalt, passwordHash: nextHash };
   saveUsers(users);
   return { sentResetEmail: false };
+}
+
+export async function resendVerificationEmail(email) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet.');
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) {
+    throw new Error('Missing email address to resend verification.');
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: {
+      emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    },
+  });
+  if (error) {
+    throw new Error(error.message || 'Unable to resend verification email. Try again in a minute.');
+  }
+  return true;
+}
+
+export async function verifyEmailOtpCode({ email, code, expectedRole }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet.');
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanCode = sanitizeTotpCode(code);
+  if (cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit verification code from your email.');
+  }
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanCode,
+    type: 'signup',
+  });
+  if (error) {
+    throw new Error(error.message || 'Invalid or expired verification code.');
+  }
+  const user = data?.user;
+  if (!user) {
+    throw new Error('Verification succeeded, but please sign in to continue.');
+  }
+  const profile = await resolveSupabaseProfile(user);
+  if (expectedRole && profile.role !== expectedRole) {
+    await supabase.auth.signOut().catch(() => {});
+    throw new Error(`This account belongs to the ${profile.role} portal.`);
+  }
+  const session = { ...profile, aal: 'aal1' };
+  saveSession(session);
+  return session;
 }
 
 export async function logoutSession() {
