@@ -211,25 +211,51 @@ export async function signInWithGoogle(preferredRole = 'student') {
     provider: 'google',
     options: {
       redirectTo,
+      skipBrowserRedirect: true,
       queryParams: {
         prompt: 'select_account',
       },
     },
   });
 
-  if (error) {
+  if (error || !data?.url) {
     try {
       sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
     } catch {
       // ignore
     }
     throw new Error(
-      error.message ||
+      error?.message ||
         'Google Sign-In could not be started. Make sure Google is enabled in your Supabase Authentication providers.'
     );
   }
 
-  return data;
+  let parsedOAuthUrl;
+  try {
+    parsedOAuthUrl = new URL(data.url);
+    if (parsedOAuthUrl.protocol !== 'https:') {
+      throw new Error('Unexpected OAuth URL protocol.');
+    }
+  } catch {
+    throw new Error('Received an invalid Google Sign-In link from Supabase.');
+  }
+
+  const isEmbedded =
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+  if (isEmbedded) {
+    return { url: parsedOAuthUrl.toString(), blockedInIframe: true };
+  }
+
+  window.location.assign(parsedOAuthUrl.toString());
+  return { url: parsedOAuthUrl.toString(), blockedInIframe: false };
 }
 
 export async function loginWithCredentials({ email, password, expectedRole }) {

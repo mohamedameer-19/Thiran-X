@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -84,18 +84,36 @@ export default function AuthViews({
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleOAuthUrl, setGoogleOAuthUrl] = useState('');
 
   // Two-factor Authenticator challenge state
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
+  // Reset button state when returning via browser Back/Forward cache or switching mode
+  useEffect(() => {
+    setGoogleLoading(false);
+    setGoogleOAuthUrl('');
+    const handlePageShow = () => setGoogleLoading(false);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [mode]);
+
   const handleGoogleSignIn = async () => {
     setError('');
     setSuccessMsg('');
+    setGoogleOAuthUrl('');
     setGoogleLoading(true);
+    const resetTimer = window.setTimeout(() => setGoogleLoading(false), 3500);
     try {
-      await signInWithGoogle(role);
+      const result = await signInWithGoogle(role);
+      if (result?.blockedInIframe && result?.url) {
+        window.clearTimeout(resetTimer);
+        setGoogleLoading(false);
+        setGoogleOAuthUrl(result.url);
+      }
     } catch (err) {
+      window.clearTimeout(resetTimer);
       setError(err.message || 'Unable to start Google Sign-In.');
       setGoogleLoading(false);
     }
@@ -295,7 +313,11 @@ export default function AuthViews({
         {/* Right Form Surface */}
         <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-lg sm:p-7">
           {mode !== 'forgot-password' && !mfaChallenge && (
-            <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1">
+            <div
+              className={`mb-5 grid gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 ${
+                mode === 'signup' ? 'grid-cols-2' : 'grid-cols-3'
+              }`}
+            >
               {(mode === 'signup'
                 ? ROLE_OPTIONS.filter((r) => r.id !== 'admin')
                 : ROLE_OPTIONS
@@ -484,8 +506,22 @@ export default function AuthViews({
                     className="btn-press flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-color)] bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-violet-400/70 hover:bg-white disabled:opacity-60"
                   >
                     <GoogleMark />
-                    <span>{googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+                    <span>{googleLoading ? 'Opening Google...' : 'Continue with Google'}</span>
                   </button>
+
+                  {googleOAuthUrl && (
+                    <div className="rounded-xl border border-violet-300/60 bg-violet-50/70 px-3.5 py-2.5 text-center text-xs text-slate-700">
+                      <p>Google Sign-In cannot open inside this preview frame.</p>
+                      <a
+                        href={googleOAuthUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 font-bold text-violet-700 hover:underline"
+                      >
+                        Open Google Sign-In in new tab <ArrowRight className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -696,8 +732,22 @@ export default function AuthViews({
                 className="btn-press flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-color)] bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-violet-400/70 hover:bg-white disabled:opacity-60"
               >
                 <GoogleMark />
-                <span>{googleLoading ? 'Redirecting to Google...' : 'Sign up with Google'}</span>
+                <span>{googleLoading ? 'Opening Google...' : 'Sign up with Google'}</span>
               </button>
+
+              {googleOAuthUrl && (
+                <div className="rounded-xl border border-violet-300/60 bg-violet-50/70 px-3.5 py-2.5 text-center text-xs text-slate-700">
+                  <p>Google Sign-In cannot open inside this preview frame.</p>
+                  <a
+                    href={googleOAuthUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 font-bold text-violet-700 hover:underline"
+                  >
+                    Open Google Sign-In in new tab <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
 
               <p className="pt-1 text-center text-xs text-[var(--text-secondary)]">
                 Already have an account?{' '}
