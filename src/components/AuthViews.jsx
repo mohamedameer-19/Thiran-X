@@ -90,13 +90,25 @@ export default function AuthViews({
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
-  // Reset button state when returning via browser Back/Forward cache or switching mode
+  // Reset button state when returning via browser Back/Forward cache, focus, or mode change
   useEffect(() => {
     setGoogleLoading(false);
     setGoogleOAuthUrl('');
-    const handlePageShow = () => setGoogleLoading(false);
-    window.addEventListener('pageshow', handlePageShow);
-    return () => window.removeEventListener('pageshow', handlePageShow);
+    const resetGoogleState = () => setGoogleLoading(false);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') setGoogleLoading(false);
+    };
+    window.addEventListener('pageshow', resetGoogleState);
+    window.addEventListener('focus', resetGoogleState);
+    window.addEventListener('popstate', resetGoogleState);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pageshow', resetGoogleState);
+      window.removeEventListener('focus', resetGoogleState);
+      window.removeEventListener('popstate', resetGoogleState);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearTimeout(window.__thiranxGoogleResetTimer);
+    };
   }, [mode]);
 
   const handleGoogleSignIn = async () => {
@@ -104,16 +116,17 @@ export default function AuthViews({
     setSuccessMsg('');
     setGoogleOAuthUrl('');
     setGoogleLoading(true);
-    const resetTimer = window.setTimeout(() => setGoogleLoading(false), 3500);
+    window.clearTimeout(window.__thiranxGoogleResetTimer);
+    window.__thiranxGoogleResetTimer = window.setTimeout(() => setGoogleLoading(false), 2500);
     try {
       const result = await signInWithGoogle(role);
       if (result?.blockedInIframe && result?.url) {
-        window.clearTimeout(resetTimer);
+        window.clearTimeout(window.__thiranxGoogleResetTimer);
         setGoogleLoading(false);
         setGoogleOAuthUrl(result.url);
       }
     } catch (err) {
-      window.clearTimeout(resetTimer);
+      window.clearTimeout(window.__thiranxGoogleResetTimer);
       setError(err.message || 'Unable to start Google Sign-In.');
       setGoogleLoading(false);
     }
@@ -506,7 +519,7 @@ export default function AuthViews({
                     className="btn-press flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-color)] bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-violet-400/70 hover:bg-white disabled:opacity-60"
                   >
                     <GoogleMark />
-                    <span>{googleLoading ? 'Opening Google...' : 'Continue with Google'}</span>
+                    <span>Continue with Google</span>
                   </button>
 
                   {googleOAuthUrl && (
@@ -732,7 +745,7 @@ export default function AuthViews({
                 className="btn-press flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-color)] bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-violet-400/70 hover:bg-white disabled:opacity-60"
               >
                 <GoogleMark />
-                <span>{googleLoading ? 'Opening Google...' : 'Sign up with Google'}</span>
+                <span>Sign up with Google</span>
               </button>
 
               {googleOAuthUrl && (
