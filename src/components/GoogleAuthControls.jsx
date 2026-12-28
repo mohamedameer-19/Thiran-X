@@ -1,33 +1,10 @@
 import React from 'react';
-import { LogOut, User } from 'lucide-react';
+import { ArrowRight, LogOut, User } from 'lucide-react';
 import { getAvatarFromUser, getDisplayNameFromUser } from '../services/thiranSupabaseService';
-
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46c-.28 1.48-1.12 2.74-2.39 3.58v2.97h3.87c2.26-2.08 3.58-5.15 3.58-8.76z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-2.97c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.07C3.26 21.31 7.31 24 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.29 14.32a7.21 7.21 0 0 1 0-4.64V6.61H1.29a12 12 0 0 0 0 10.78l4-3.07z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.73c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.61l4 3.07c.94-2.84 3.59-4.95 6.71-4.95z"
-      />
-    </svg>
-  );
-}
 
 export default function GoogleAuthControls({
   authUser,
-  onGoogleSignIn,
+  onNavigate,
   onOpenProfile,
   onSignOut,
   compact = false,
@@ -72,13 +49,21 @@ export default function GoogleAuthControls({
   }
 
   return (
-    <button
-      type="button"
-      onClick={onGoogleSignIn}
-      className="btn-press inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/80 bg-white/85 px-3.5 py-1.5 text-[11px] font-semibold text-[#0F172A] shadow-[0_8px_20px_-8px_rgba(79,70,229,0.28)] backdrop-blur-md transition-all hover:border-indigo-300 hover:bg-white sm:px-4 sm:py-2 sm:text-xs"
-    >
-      <GoogleMark />
-      <span>Sign in with Google</span>
-    </button>
+    <div className="flex items-center gap-3 sm:gap-4">
+      <button
+        type="button"
+        onClick={() => onNavigate?.('login')}
+        className="text-xs font-medium text-[#1E293B] transition-colors hover:text-[#4F46E5] sm:text-sm"
+      >
+        Log in
+      </button>
+      <button
+        type="button"
+        onClick={() => onNavigate?.('signup')}
+        className="btn-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#8B2CF5] via-[#4F46E5] to-[#06B6D4] px-4 py-1.5 text-[11px] font-semibold text-white shadow-[0_10px_24px_-6px_rgba(79,70,229,0.52)] transition-all hover:brightness-105 sm:gap-2 sm:px-5 sm:py-2 sm:text-sm"
+      >
+        Create profile <ArrowRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }

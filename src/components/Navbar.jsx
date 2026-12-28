@@ -121,7 +121,7 @@ export default function Navbar({
             <div className="hidden items-center gap-2 sm:flex">
               <GoogleAuthControls
                 authUser={authUser}
-                onGoogleSignIn={onGoogleSignIn}
+                onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
                 onSignOut={onSignOut || onLogout}
               />
@@ -208,8 +208,8 @@ export default function Navbar({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
               <GoogleAuthControls
                 authUser={authUser}
-                onGoogleSignIn={() => {
-                  onGoogleSignIn?.();
+                onNavigate={(target) => {
+                  onNavigate(target);
                   setMobileMenuOpen(false);
                 }}
                 onOpenProfile={() => {

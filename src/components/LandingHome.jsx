@@ -308,7 +308,7 @@ export default function LandingHome({
             <div className="flex items-center gap-2 sm:gap-3">
               <GoogleAuthControls
                 authUser={authUser}
-                onGoogleSignIn={onGoogleSignIn}
+                onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
                 onSignOut={onSignOut || onLogout}
                 compact
@@ -353,8 +353,8 @@ export default function LandingHome({
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
                 <GoogleAuthControls
                   authUser={authUser}
-                  onGoogleSignIn={() => {
-                    onGoogleSignIn?.();
+                  onNavigate={(target) => {
+                    onNavigate(target);
                     setMobileMenuOpen(false);
                   }}
                   onOpenProfile={() => {
@@ -757,7 +757,7 @@ export default function LandingHome({
           applyingId={applyingOpportunityId}
           onApply={onApplyOpportunity}
           onOpenProfile={onOpenProfile}
-          onPromptGoogleSignIn={onGoogleSignIn}
+          onPromptGoogleSignIn={() => onNavigate('login')}
         />
 
         {/* FEATURED JOBS */}
