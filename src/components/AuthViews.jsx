@@ -1146,6 +1146,30 @@ export default function AuthViews({
               </p>
             </form>
           )}
+
+          <div className="mt-5 flex items-center justify-center gap-3 border-t border-[var(--border-color)] pt-3.5 text-[11px] text-[var(--text-secondary)]">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('privacy');
+              }}
+              className="font-semibold text-[var(--accent-text)] hover:underline"
+            >
+              Privacy Policy
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('terms');
+              }}
+              className="font-semibold hover:text-[var(--text-main)] hover:underline"
+            >
+              Terms of Service
+            </a>
+          </div>
         </div>
       </div>
     </div>

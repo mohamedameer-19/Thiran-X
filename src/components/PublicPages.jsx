@@ -926,16 +926,116 @@ export function ContactUsPage({ onSubmitContact }) {
 
 export function LegalPage({ type }) {
   const isPrivacy = type === 'privacy';
+  if (!isPrivacy) {
+    return (
+      <div className="mx-auto my-6 max-w-3xl space-y-5 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
+        <div className="space-y-1.5">
+          <h1 className="font-display text-2xl font-extrabold text-[var(--text-main)] sm:text-3xl">
+            Thiran X Terms and Conditions
+          </h1>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Effective Date: December 2026 ·{' '}
+            <a
+              href="https://thiran-x-weld.vercel.app/"
+              className="font-semibold text-[var(--accent-text)] hover:underline"
+            >
+              https://thiran-x-weld.vercel.app/
+            </a>
+          </p>
+        </div>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          All recruiters publishing openings on Thiran X must represent genuine corporate domains,
+          disclose accurate stipend or unpaid internship conditions, and honor posted deadlines.
+          Fraudulent or deposit-seeking postings are immediately suspended by Admin moderation.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-3xl space-y-5 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
-      <h1 className="font-display text-2xl font-extrabold text-[var(--text-main)]">
-        {isPrivacy ? 'Thiran X Privacy Policy' : 'Thiran X Terms and Conditions'}
-      </h1>
+    <article className="mx-auto my-6 max-w-3xl space-y-6 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-10">
+      <header className="space-y-2 border-b border-[var(--border-color)] pb-5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
+          Public Legal Notice
+        </p>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-main)] sm:text-3xl">
+          Thiran X Privacy Policy
+        </h1>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Last updated: December 2026 · Applies to{' '}
+          <a
+            href="https://thiran-x-weld.vercel.app/"
+            className="font-semibold text-[var(--accent-text)] hover:underline"
+          >
+            https://thiran-x-weld.vercel.app/
+          </a>
+        </p>
+      </header>
+
       <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-        {isPrivacy
-          ? 'Thiran X collects only academic profile, skill, and application data explicitly shared by candidates for eligibility checks and employer matching. Passwords are stored using salted cryptographic hashes, and unverified third-party domains are screened before publication.'
-          : 'All recruiters publishing openings on Thiran X must represent genuine corporate domains, disclose accurate stipend or unpaid internship conditions, and honor posted deadlines. Fraudulent or deposit-seeking postings are immediately suspended by Admin moderation.'}
+        Thiran X respects your privacy and is committed to protecting the personal information you
+        share when using our job and internship portal. This Privacy Policy explains what data we
+        collect, how we use it, how it is stored, and how you can request deletion.
       </p>
-    </div>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
+          1. Information Collected
+        </h2>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          When you sign in or create an account using Google Sign-In, we receive your{' '}
+          <strong className="text-[var(--text-main)]">name</strong>,{' '}
+          <strong className="text-[var(--text-main)]">email address</strong>, and{' '}
+          <strong className="text-[var(--text-main)]">profile picture</strong>. If you complete a
+          candidate or recruiter profile, we also store the academic, skills, company, and
+          application details you voluntarily submit.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
+          2. Purpose of Use
+        </h2>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          We use your information strictly for{' '}
+          <strong className="text-[var(--text-main)]">account creation</strong>,{' '}
+          <strong className="text-[var(--text-main)]">user authentication</strong> (including
+          optional two-factor verification), and{' '}
+          <strong className="text-[var(--text-main)]">displaying user profiles</strong> within the
+          Thiran X job and internship portal so candidates and recruiters can connect.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
+          3. Data Storage &amp; Third-Party Services
+        </h2>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          Authentication and database services are managed securely via{' '}
+          <strong className="text-[var(--text-main)]">Supabase</strong>, and the web application is
+          hosted on <strong className="text-[var(--text-main)]">Vercel</strong>. Your personal data
+          is <strong className="text-[var(--text-main)]">never sold</strong> or shared with third
+          parties for advertising or marketing purposes.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
+          4. Data Retention &amp; Deletion
+        </h2>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          We retain your account information only for as long as your Thiran X account remains
+          active or as needed to provide our portal services. You may request complete account and
+          personal data deletion at any time by emailing{' '}
+          <a
+            href="mailto:mohamedameer93616326@gmail.com"
+            className="font-semibold text-[var(--accent-text)] hover:underline"
+          >
+            mohamedameer93616326@gmail.com
+          </a>
+          .
+        </p>
+      </section>
+    </article>
   );
 }

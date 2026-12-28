@@ -71,19 +71,22 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
             </h3>
             <ul className="space-y-2 text-xs text-[#475569]">
               {[
-                { id: 'about', label: 'About Us' },
-                { id: 'contact', label: 'Contact Us' },
-                { id: 'privacy', label: 'Privacy Policy' },
-                { id: 'terms', label: 'Terms and Conditions' },
+                { id: 'about', label: 'About Us', href: '/about' },
+                { id: 'contact', label: 'Contact Us', href: '/contact' },
+                { id: 'privacy', label: 'Privacy Policy', href: '/privacy' },
+                { id: 'terms', label: 'Terms and Conditions', href: '/terms' },
               ].map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.id)}
+                  <a
+                    href={item.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(item.id);
+                    }}
                     className="transition-colors hover:text-[#4F46E5]"
                   >
                     {item.label}
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>

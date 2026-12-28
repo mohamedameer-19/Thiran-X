@@ -171,7 +171,11 @@ function warmAllImages() {
 warmAllImages();
 
 export default function App() {
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const path = (window.location.pathname || '').replace(/\/+$/, '');
+    return path !== '/privacy' && path !== '/terms';
+  });
   const [animatePage, setAnimatePage] = useState(false);
 
   useEffect(() => {
