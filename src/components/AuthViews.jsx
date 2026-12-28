@@ -24,6 +24,7 @@ import {
   signInWithGoogle,
   verifyEmailOtpCode,
   verifyMfaChallenge,
+  verifyResetOtpAndUpdatePassword,
 } from '../services/authService';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -79,9 +80,11 @@ export default function AuthViews({
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyDomain, setNewCompanyDomain] = useState('');
 
-  // Reset password
+  // Reset password (OTP flow)
   const [resetNewPass, setResetNewPass] = useState('');
   const [resetConfirmPass, setResetConfirmPass] = useState('');
+  const [resetOtpSent, setResetOtpSent] = useState(false);
+  const [resetOtpCode, setResetOtpCode] = useState('');
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -112,6 +115,8 @@ export default function AuthViews({
     setGoogleOAuthUrl('');
     setPendingVerifyEmail('');
     setVerifyOtpCode('');
+    setResetOtpSent(false);
+    setResetOtpCode('');
     const resetGoogleState = () => setGoogleLoading(false);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') setGoogleLoading(false);
@@ -296,6 +301,35 @@ export default function AuthViews({
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+
+    // Step 2: Verify 6-digit OTP and set new password (Supabase connected)
+    if (isSupabaseConfigured && resetOtpSent) {
+      if (resetNewPass !== resetConfirmPass) {
+        setError('Passwords do not match.');
+        return;
+      }
+      setLoading(true);
+      try {
+        await verifyResetOtpAndUpdatePassword({
+          email,
+          code: resetOtpCode,
+          newPassword: resetNewPass,
+        });
+        setResetOtpSent(false);
+        setResetOtpCode('');
+        setResetNewPass('');
+        setResetConfirmPass('');
+        setSuccessMsg('Password updated! You can now sign in with your new password.');
+        onNotify?.('Password updated successfully.');
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Step 1 (or local fallback)
     if (!isSupabaseConfigured && resetNewPass !== resetConfirmPass) {
       setError('Passwords do not match.');
       return;
@@ -303,12 +337,34 @@ export default function AuthViews({
     setLoading(true);
     try {
       const result = await resetPasswordForEmail({ email, newPassword: resetNewPass });
-      if (result?.sentResetEmail) {
-        setSuccessMsg('Password reset link sent to your email address.');
-        onNotify?.('Check your inbox for the reset link.');
+      if (result?.sentResetOtp) {
+        setResetOtpSent(true);
+        setResetOtpCode('');
+        setResendCooldown(30);
+        setSuccessMsg(`A 6-digit reset OTP has been sent to ${result.email}.`);
+        onNotify?.('Check your inbox for the 6-digit reset OTP.');
       } else {
         setSuccessMsg('Password updated securely. You can now sign in with your new password.');
         onNotify?.('Password updated successfully.');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendResetOtp = async () => {
+    if (!email || resendCooldown > 0) return;
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const result = await resetPasswordForEmail({ email });
+      if (result?.sentResetOtp) {
+        setResendCooldown(30);
+        setSuccessMsg(`A new 6-digit reset OTP has been sent to ${result.email}.`);
+        onNotify?.('Reset OTP resent.');
       }
     } catch (err) {
       setError(err.message);
@@ -346,7 +402,7 @@ export default function AuthViews({
                 ? 'Sign in to access your dedicated Student, Recruiter, or Admin dashboard.'
                 : mode === 'signup'
                   ? 'Join as a Student or Recruiter with verified trust controls and smart matching.'
-                  : 'Enter your registered email address and set a new password (min 8 characters).'}
+                  : 'Enter your registered email to receive a 6-digit OTP, then set a new password (min 8 characters).'}
             </p>
           </div>
 
@@ -961,22 +1017,46 @@ export default function AuthViews({
                   <input
                     type="email"
                     required
+                    disabled={isSupabaseConfigured && resetOtpSent}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@domain.com"
-                    className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-70"
                   />
                 </div>
               </div>
 
-              {!isSupabaseConfigured && (
+              {isSupabaseConfigured && resetOtpSent && (
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                    6-Digit OTP Code
+                  </label>
+                  <div className="relative mt-1">
+                    <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      required
+                      maxLength={6}
+                      value={resetOtpCode}
+                      onChange={(e) => setResetOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="000000"
+                      className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 font-mono text-base font-bold tracking-[0.28em] text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(!isSupabaseConfigured || resetOtpSent) && (
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                       New Password (min 8 chars)
                     </label>
                     <div className="relative mt-1">
-                      <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                      <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
                       <input
                         type="password"
                         required
@@ -1008,17 +1088,46 @@ export default function AuthViews({
 
               <button
                 type="submit"
-                disabled={loading}
-                className="btn-accent btn-press w-full rounded-xl py-3 text-sm font-bold"
+                disabled={loading || (isSupabaseConfigured && resetOtpSent && resetOtpCode.length !== 6)}
+                className="btn-accent btn-press w-full rounded-xl py-3 text-sm font-bold disabled:opacity-60"
               >
                 {loading
                   ? isSupabaseConfigured
-                    ? 'Sending Reset Link...'
+                    ? resetOtpSent
+                      ? 'Verifying OTP...'
+                      : 'Sending OTP...'
                     : 'Updating Password...'
                   : isSupabaseConfigured
-                    ? 'Send Reset Link'
+                    ? resetOtpSent
+                      ? 'Verify OTP & Update Password'
+                      : 'Send Reset OTP'
                     : 'Update Password'}
               </button>
+
+              {isSupabaseConfigured && resetOtpSent && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={loading || resendCooldown > 0}
+                    onClick={handleResendResetOtp}
+                    className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-60"
+                  >
+                    {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetOtpSent(false);
+                      setResetOtpCode('');
+                      setError('');
+                      setSuccessMsg('');
+                    }}
+                    className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold"
+                  >
+                    Change email
+                  </button>
+                </div>
+              )}
 
               <p className="text-center text-xs text-[var(--text-secondary)]">
                 <button
@@ -1026,6 +1135,8 @@ export default function AuthViews({
                   onClick={() => {
                     setError('');
                     setSuccessMsg('');
+                    setResetOtpSent(false);
+                    setResetOtpCode('');
                     onNavigate('login');
                   }}
                   className="font-bold text-[var(--accent-text)] hover:underline"

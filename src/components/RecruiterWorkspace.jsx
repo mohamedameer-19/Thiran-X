@@ -1040,12 +1040,9 @@ export default function RecruiterWorkspace({
           <h1 className="font-display text-2xl font-extrabold text-[var(--text-main)]">
             Recruiter Workspace Settings
           </h1>
-          <div className="flex items-center justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 text-xs">
-            <span className="font-semibold">Brand Theme</span>
-            <span className="status-accent rounded-lg px-3 py-1 font-bold">
-              THIRAN X Neon Navy
-            </span>
-          </div>
+          <p className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 text-xs text-[var(--text-secondary)]">
+            Manage two-factor authentication from <strong className="text-[var(--text-main)]">2FA Security</strong> in the sidebar.
+          </p>
         </div>
       )}
     </PortalShell>

@@ -571,13 +571,11 @@ export async function resetPasswordForEmail({ email, newPassword }) {
   if (!cleanEmail) throw new Error('Enter your registered email address.');
 
   if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
-    });
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
     if (error) {
-      throw new Error(error.message || 'Unable to send password reset email.');
+      throw new Error(error.message || 'Unable to send reset OTP email.');
     }
-    return { sentResetEmail: true };
+    return { sentResetOtp: true, email: cleanEmail };
   }
 
   if (!newPassword || newPassword.length < 8) {
@@ -594,7 +592,45 @@ export async function resetPasswordForEmail({ email, newPassword }) {
   const nextHash = await hashPassword(newPassword, newSalt);
   users[idx] = { ...users[idx], salt: newSalt, passwordHash: nextHash };
   saveUsers(users);
-  return { sentResetEmail: false };
+  return { sentResetOtp: false };
+}
+
+export async function verifyResetOtpAndUpdatePassword({ email, code, newPassword }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet.');
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanCode = sanitizeTotpCode(code);
+  if (!cleanEmail) {
+    throw new Error('Enter your registered email address.');
+  }
+  if (cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit OTP code from your email.');
+  }
+  if (!newPassword || newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters long.');
+  }
+
+  const { error: otpError } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanCode,
+    type: 'recovery',
+  });
+  if (otpError) {
+    throw new Error(otpError.message || 'Invalid or expired 6-digit OTP code.');
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+  if (updateError) {
+    throw new Error(updateError.message || 'Unable to update password.');
+  }
+
+  // Sign out cleanly so the user logs in fresh with their new password
+  await supabase.auth.signOut().catch(() => {});
+  saveSession(null);
+  return true;
 }
 
 export async function resendVerificationEmail(email) {
