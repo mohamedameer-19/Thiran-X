@@ -4,27 +4,23 @@ import {
   BarChart3,
   Briefcase,
   Building2,
-  CalendarClock,
   CheckCircle2,
   Globe,
   Heart,
   MapPin,
   Menu,
   Monitor,
-  Play,
   Search,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
-  Target,
   Users,
   X,
   Zap,
 } from 'lucide-react';
 import PastelBrandLogo from './PastelBrandLogo';
 import GoogleAuthControls from './GoogleAuthControls';
-import VerifiedOpportunitiesFeed from './VerifiedOpportunitiesFeed';
 import { CompanyVerificationBadge } from './Badges';
 import { isJobExpired } from '../utils/matching';
 
@@ -32,13 +28,6 @@ const WORK_MODES = [
   { id: 'Remote', label: 'Remote', icon: Monitor },
   { id: 'Hybrid', label: 'Hybrid', icon: Users },
   { id: 'On-site', label: 'On-site', icon: Building2 },
-];
-
-const AVATARS = [
-  { src: '/images/linen-avatar-1.webp', alt: 'THIRAN X member Priya' },
-  { src: '/images/linen-avatar-2.webp', alt: 'THIRAN X member Arjun' },
-  { src: '/images/linen-avatar-3.webp', alt: 'THIRAN X member Meera' },
-  { src: '/images/linen-avatar-4.webp', alt: 'THIRAN X member Rohan' },
 ];
 
 export default function LandingHome({
@@ -67,7 +56,6 @@ export default function LandingHome({
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [workMode, setWorkMode] = useState('all');
-  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const companyMap = useMemo(
@@ -567,37 +555,6 @@ export default function LandingHome({
             >
               Explore opportunities <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
-
-            <button
-              type="button"
-              onClick={() => setHowItWorksOpen(true)}
-              className="btn-press inline-flex items-center justify-center gap-2 rounded-full border border-white/65 bg-white/25 px-4 py-2.5 text-[13px] font-semibold text-[#0F172A] backdrop-blur-md transition-colors hover:border-indigo-300/80 hover:bg-white/35 sm:gap-2.5 sm:px-5 sm:py-3 sm:text-sm lg:border-white/60 lg:bg-transparent lg:backdrop-blur-[2px] lg:hover:bg-white/15"
-            >
-              <Play className="h-3 w-3 fill-[#4F46E5] text-[#4F46E5] sm:h-3.5 sm:w-3.5" />
-              How it works
-            </button>
-          </div>
-
-          {/* 4 Standalone High-Res Linen Portrait Avatars + 10K+ Pill */}
-          <div className="mt-3.5 flex flex-wrap items-center gap-2.5 sm:mt-4 sm:gap-3 xl:mt-5">
-            <div className="flex items-center">
-              {AVATARS.map((av) => (
-                <img
-                  key={av.src}
-                  src={av.src}
-                  alt={av.alt}
-                  className="-ml-2.5 h-8 w-8 rounded-full object-cover ring-2 ring-white first:ml-0 shadow-xs sm:h-10 sm:w-10"
-                />
-              ))}
-              <span className="-ml-2 inline-flex h-8 items-center justify-center rounded-full bg-gradient-to-r from-[#FBCFE8] to-[#E9D5FF] px-2.5 text-[11px] font-extrabold text-[#1E1B4B] ring-2 ring-white shadow-xs sm:h-10 sm:px-3 sm:text-xs">
-                10K+
-              </span>
-            </div>
-            <p className="text-[11px] leading-snug font-medium text-[#334155] sm:text-xs sm:text-[#475569]">
-              Trusted by 10,000+
-              <br />
-              job seekers worldwide
-            </p>
           </div>
         </section>
 
@@ -750,22 +707,8 @@ export default function LandingHome({
         </div>
       </div>
 
-      {/* Live Supabase Verified Opportunities Feed + Featured Showcase */}
+      {/* Featured Showcase */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] space-y-12 px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-        <VerifiedOpportunitiesFeed
-          opportunities={liveOpportunities}
-          loading={liveOpportunitiesLoading}
-          error={liveOpportunitiesError}
-          onRefresh={onRefreshOpportunities}
-          authUser={authUser}
-          profile={candidateProfile}
-          applications={userApplications}
-          applyingId={applyingOpportunityId}
-          onApply={onApplyOpportunity}
-          onOpenProfile={onOpenProfile}
-          onPromptGoogleSignIn={() => onNavigate('login')}
-        />
-
         {/* FEATURED JOBS */}
         {featuredJobs.length > 0 && (
           <section className="space-y-4">
@@ -1135,107 +1078,6 @@ export default function LandingHome({
           </nav>
         </div>
       </footer>
-
-      {/* How It Works Modal */}
-      {howItWorksOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="How THIRAN X works"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
-          onClick={() => setHowItWorksOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl border border-white/60 bg-white/24 p-6 text-[#0F172A] shadow-2xl backdrop-blur-2xl sm:p-8"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-transparent px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                  <Sparkles className="h-3.5 w-3.5" /> THIRAN X Platform Guide
-                </span>
-                <h2 className="mt-2 font-display text-2xl font-extrabold text-[#0F172A]">
-                  How THIRAN X Moves Your Career Forward
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHowItWorksOpen(false)}
-                aria-label="Close guide"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-transparent text-slate-700 hover:bg-white/20"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {[
-                {
-                  step: '01 · EXPLORE',
-                  title: 'Verified Employers Only',
-                  desc: 'Browse full-time roles and transparent stipends audited by the THIRAN X trust team.',
-                  icon: ShieldCheck,
-                },
-                {
-                  step: '02 · CHECK FIT',
-                  title: 'Smart Eligibility & Match',
-                  desc: 'Instantly view CGPA, batch compatibility, and 0–100% skill fit scores.',
-                  icon: Target,
-                },
-                {
-                  step: '03 · UPSKILL',
-                  title: 'Skill Gap & Expiry Shield',
-                  desc: 'Get resume keyword advice and automatic protection against expired listings.',
-                  icon: CalendarClock,
-                },
-                {
-                  step: '04 · TRACK',
-                  title: 'Live 5-Stage Tracker',
-                  desc: 'Follow every application across Applied, Shortlisted, Interview, and Offer.',
-                  icon: CheckCircle2,
-                },
-              ].map(({ step, title, desc, icon: Icon }) => (
-                <div
-                  key={step}
-                  className="rounded-2xl border border-white/55 bg-white/8 p-4 backdrop-blur-md"
-                >
-                  <div className="flex items-center justify-between text-[11px] font-bold text-indigo-600">
-                    <span>{step}</span>
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <h3 className="mt-1.5 font-display text-sm font-bold text-[#0F172A]">
-                    {title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setHowItWorksOpen(false);
-                  onNavigate('career-tools');
-                }}
-                className="rounded-full border border-white/70 bg-transparent px-5 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-white/30"
-              >
-                Explore Tools
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setHowItWorksOpen(false);
-                  onNavigate('jobs');
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-5 py-2.5 text-xs font-semibold text-white shadow"
-              >
-                Explore Open Roles <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

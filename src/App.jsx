@@ -10,6 +10,7 @@ import WelcomeSplash from './components/WelcomeSplash';
 import PastelAtmosphere from './components/PastelAtmosphere';
 import CandidateProfileModal from './components/CandidateProfileModal';
 import PostOpportunityModal from './components/PostOpportunityModal';
+import VerifiedOpportunitiesFeed from './components/VerifiedOpportunitiesFeed';
 import {
   AboutUsPage,
   CareerToolsPage,
@@ -1377,33 +1378,67 @@ export default function App() {
         )}
 
         {page === 'jobs' && (
-          <ExploreJobsPage
-            student={activeStudent}
-            companies={companies}
-            categories={categories}
-            jobs={jobs}
-            applications={applications}
-            savedIds={savedIds}
-            initialFilters={publicSearchFilters}
-            onToggleSave={handleToggleSave}
-            onOpenOpportunity={handleOpenOpportunity}
-            onApply={handleApply}
-          />
+          <div className="space-y-10 pb-8">
+            <VerifiedOpportunitiesFeed
+              opportunities={liveOpportunities}
+              loading={liveOpportunitiesLoading}
+              error={liveOpportunitiesError}
+              onRefresh={loadLiveOpportunities}
+              authUser={authUser}
+              profile={candidateProfile}
+              applications={userApplications}
+              applyingId={applyingOpportunityId}
+              onApply={handleApplyOpportunity}
+              onOpenProfile={() => handleOpenProfile('profile')}
+              onPromptGoogleSignIn={() => navigate('login')}
+              defaultTypeFilter="Job"
+              heading="Verified Jobs"
+            />
+            <ExploreJobsPage
+              student={activeStudent}
+              companies={companies}
+              categories={categories}
+              jobs={jobs}
+              applications={applications}
+              savedIds={savedIds}
+              initialFilters={publicSearchFilters}
+              onToggleSave={handleToggleSave}
+              onOpenOpportunity={handleOpenOpportunity}
+              onApply={handleApply}
+            />
+          </div>
         )}
 
         {page === 'internships' && (
-          <ExploreInternshipsPage
-            student={activeStudent}
-            companies={companies}
-            categories={categories}
-            jobs={jobs}
-            applications={applications}
-            savedIds={savedIds}
-            initialFilters={publicSearchFilters}
-            onToggleSave={handleToggleSave}
-            onOpenOpportunity={handleOpenOpportunity}
-            onApply={handleApply}
-          />
+          <div className="space-y-10 pb-8">
+            <VerifiedOpportunitiesFeed
+              opportunities={liveOpportunities}
+              loading={liveOpportunitiesLoading}
+              error={liveOpportunitiesError}
+              onRefresh={loadLiveOpportunities}
+              authUser={authUser}
+              profile={candidateProfile}
+              applications={userApplications}
+              applyingId={applyingOpportunityId}
+              onApply={handleApplyOpportunity}
+              onOpenProfile={() => handleOpenProfile('profile')}
+              onPromptGoogleSignIn={() => navigate('login')}
+              defaultTypeFilter="Internship"
+              heading="Verified Internships"
+            />
+            <ExploreInternshipsPage
+              student={activeStudent}
+              companies={companies}
+              categories={categories}
+              jobs={jobs}
+              applications={applications}
+              savedIds={savedIds}
+              initialFilters={publicSearchFilters}
+              onToggleSave={handleToggleSave}
+              onOpenOpportunity={handleOpenOpportunity}
+              onApply={handleApply}
+            />
+          </div>
         )}
 
         {page === 'companies' && (

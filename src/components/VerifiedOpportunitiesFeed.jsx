@@ -77,12 +77,20 @@ export default function VerifiedOpportunitiesFeed({
   onApply,
   onOpenProfile,
   onPromptGoogleSignIn,
+  defaultTypeFilter = 'All',
+  heading = 'Verified Jobs & Internships',
 }) {
-  const [typeFilter, setTypeFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState(defaultTypeFilter);
   const [workModeFilter, setWorkModeFilter] = useState('All');
   const [domainFilter, setDomainFilter] = useState('All');
   const [sortBy, setSortBy] = useState('best-match');
   const [openReportId, setOpenReportId] = useState(null);
+
+  useEffect(() => {
+    if (OPPORTUNITY_TYPES.includes(defaultTypeFilter)) {
+      setTypeFilter(defaultTypeFilter);
+    }
+  }, [defaultTypeFilter]);
 
   // Sync initial filters with saved candidate profile preferences (domain & work mode)
   useEffect(() => {
@@ -218,7 +226,7 @@ export default function VerifiedOpportunitiesFeed({
             id="verified-opportunities-heading"
             className="font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl"
           >
-            Verified Jobs &amp; Internships
+            {heading}
           </h2>
           <p className="max-w-2xl text-xs leading-relaxed text-[#475569] sm:text-sm">
             Showing active roles only from verified employers with trust reports, open interview
