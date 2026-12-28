@@ -1,13 +1,89 @@
-// Live Supabase service for Thiran X:
-// - Verified Opportunities Feed (`opportunities` joined with `companies`)
-// - Candidate Profile (`profiles` scoped by `id = user.id`)
-// - One-Click Applications & Tracker (`applications` scoped by `user_id = user.id`)
-// - Google OAuth Sign-In & Local Sign-Out
+// Live Supabase service for Thiran X (7 PoC features):
+// 1. Database Record & Smart Suggestion Feed (`opportunities` joined with `companies`)
+// 2. Resume & Skill-Gap Analysis (`profiles.skills`, `profiles.resume_text`)
+// 3. Fake Company Verification & Trust Score (`companies.verification_status === 'Verified'`)
+// 4. Open Interview Days & Deadline Countdown Tracking
+// 5. Automatic Hiding of Expired/Inactive Postings
+// 6. Domain-Specific Skill Matching (`opportunities.domain`, `profiles.preferred_domain`)
+// 7. Work-Mode Shortlisting & Custom Sorting (`profiles.preferred_work_mode`)
 // Configured strictly via VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in src/lib/supabase.js.
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export const OPPORTUNITY_TYPES = ['All', 'Job', 'Internship'];
 export const WORK_MODE_FILTERS = ['All', 'Remote', 'Hybrid', 'On-site'];
+export const DOMAIN_FILTERS = [
+  'All',
+  'AI & Machine Learning',
+  'Frontend & UI/UX',
+  'Full-Stack',
+  'Data Science',
+  'Software Engineering',
+];
+export const SORT_OPTIONS = [
+  { id: 'best-match', label: 'Best Skill Match' },
+  { id: 'highest-trust', label: 'Highest Trust Score' },
+  { id: 'closing-soon', label: 'Closing Soon' },
+  { id: 'latest', label: 'Latest' },
+];
+
+// Comprehensive keyword dictionary for automatic resume text extraction
+export const RESUME_SKILL_KEYWORDS = [
+  'React',
+  'React.js',
+  'Next.js',
+  'TypeScript',
+  'JavaScript',
+  'HTML',
+  'CSS',
+  'Tailwind CSS',
+  'Redux',
+  'Vue',
+  'Angular',
+  'Node.js',
+  'Express',
+  'Python',
+  'Machine Learning',
+  'Deep Learning',
+  'NLP',
+  'TensorFlow',
+  'PyTorch',
+  'Scikit-learn',
+  'Pandas',
+  'NumPy',
+  'Data Science',
+  'Data Analysis',
+  'SQL',
+  'PostgreSQL',
+  'MySQL',
+  'MongoDB',
+  'Supabase',
+  'Firebase',
+  'REST API',
+  'GraphQL',
+  'Java',
+  'Spring Boot',
+  'C++',
+  'C#',
+  'Go',
+  'Git',
+  'Docker',
+  'Kubernetes',
+  'AWS',
+  'GCP',
+  'Azure',
+  'Linux',
+  'CI/CD',
+  'Figma',
+  'UI/UX',
+  'Power BI',
+  'Tableau',
+  'Excel',
+  'Data Structures',
+  'Algorithms',
+  'System Design',
+  'Testing',
+  'Jest',
+];
 
 export function sanitizeExternalUrl(raw) {
   if (!raw || typeof raw !== 'string') return null;
@@ -51,14 +127,16 @@ export function getDisplayNameFromUser(user) {
   const email = (user.email || '').trim();
   if (!email) return 'Candidate';
   const localPart = email.split('@')[0] || '';
-  return localPart
-    .replace(/[._-]+/g, ' ')
-    .replace(/\d+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ') || 'Candidate';
+  return (
+    localPart
+      .replace(/[._-]+/g, ' ')
+      .replace(/\d+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ') || 'Candidate'
+  );
 }
 
 export function getAvatarFromUser(user) {
@@ -89,6 +167,53 @@ export function normalizeSkillList(skills) {
     }
   }
   return clean;
+}
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Extract matching technical & domain keywords from pasted resume text
+export function extractSkillsFromResumeText(resumeText, extraKeywords = []) {
+  const text = String(resumeText || '').trim();
+  if (!text) return [];
+  const lowerText = text.toLowerCase();
+
+  const candidatePool = normalizeSkillList([
+    ...RESUME_SKILL_KEYWORDS,
+    ...normalizeSkillList(extraKeywords),
+  ]);
+
+  const found = [];
+  for (const keyword of candidatePool) {
+    const kwLower = keyword.toLowerCase();
+    // Handle short/symbol keywords like "Go", "HTML", "C++", "C#", "SQL" safely
+    if (kwLower.length <= 2 || /[+#.]/.test(kwLower)) {
+      const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(kwLower)}(?:$|[^a-z0-9])`, 'i');
+      if (pattern.test(text)) {
+        found.push(keyword);
+      }
+    } else if (lowerText.includes(kwLower)) {
+      found.push(keyword);
+    }
+  }
+  return normalizeSkillList(found);
+}
+
+// Suggest preferred domain from extracted skills / resume text
+export function inferDomainFromSkills(skills = []) {
+  const lower = new Set(normalizeSkillList(skills).map((s) => s.toLowerCase()));
+  const countMatches = (arr) => arr.filter((k) => lower.has(k.toLowerCase())).length;
+
+  const scores = [
+    { domain: 'AI & Machine Learning', score: countMatches(['Machine Learning', 'Deep Learning', 'NLP', 'TensorFlow', 'PyTorch', 'Scikit-learn']) },
+    { domain: 'Data Science', score: countMatches(['Data Science', 'Data Analysis', 'Pandas', 'NumPy', 'Power BI', 'Tableau', 'SQL']) },
+    { domain: 'Frontend & UI/UX', score: countMatches(['React', 'React.js', 'Tailwind CSS', 'TypeScript', 'Figma', 'UI/UX', 'HTML', 'CSS']) },
+    { domain: 'Full-Stack', score: countMatches(['Node.js', 'Express', 'React', 'MongoDB', 'PostgreSQL', 'Next.js', 'REST API']) },
+    { domain: 'Software Engineering', score: countMatches(['Java', 'C++', 'Data Structures', 'Algorithms', 'System Design', 'Spring Boot', 'Go']) },
+  ];
+  scores.sort((a, b) => b.score - a.score);
+  return scores[0].score > 0 ? scores[0].domain : null;
 }
 
 export function computeSkillMatch(userSkills = [], requiredSkills = []) {
@@ -124,22 +249,106 @@ export function computeSkillMatch(userSkills = [], requiredSkills = []) {
   return { matchPercent, matchedSkills, missingSkills };
 }
 
-export function isDeadlineExpired(deadline) {
-  if (!deadline) return false;
-  const date = new Date(`${deadline}T23:59:59`);
-  if (Number.isNaN(date.getTime())) return false;
-  return date.getTime() < Date.now();
+// Local calendar-day helpers (YYYY-MM-DD safe)
+export function getTodayDateString() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
-export function formatDeadline(deadline) {
-  if (!deadline) return 'Open';
-  const date = new Date(`${deadline}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return String(deadline);
+export function getDaysFromToday(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const clean = dateStr.slice(0, 10);
+  const target = new Date(`${clean}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return null;
+  const todayStr = getTodayDateString();
+  const today = new Date(`${todayStr}T00:00:00`);
+  const diffMs = target.getTime() - today.getTime();
+  return Math.round(diffMs / 86400000);
+}
+
+export function isDatePast(dateStr) {
+  if (!dateStr) return false;
+  const days = getDaysFromToday(dateStr);
+  return days !== null && days < 0;
+}
+
+export function isDeadlineExpired(deadline) {
+  return isDatePast(deadline);
+}
+
+export function formatDeadline(dateStr) {
+  if (!dateStr) return 'Open';
+  const clean = String(dateStr).slice(0, 10);
+  const date = new Date(`${clean}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return String(dateStr);
   return date.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
+}
+
+export function getCountdownLabel(dateStr, prefix) {
+  const days = getDaysFromToday(dateStr);
+  if (days === null) return null;
+  if (days < 0) return `${prefix} closed`;
+  if (days === 0) return `${prefix} today`;
+  if (days === 1) return `${prefix} in 1 day`;
+  return `${prefix} in ${days} days`;
+}
+
+// Strict PoC visibility check:
+// - Exclude opportunities if is_active === false
+// - Exclude if deadline < today
+// - Exclude if open_interview_date < today
+// - Only display opportunities where companies.verification_status === 'Verified'
+export function isOpportunityEligibleForDisplay(opp) {
+  if (!opp) return { visible: false, reason: 'missing' };
+  const company = opp.companies;
+  const verificationStatus = String(company?.verification_status || '').trim();
+  if (verificationStatus !== 'Verified') {
+    return { visible: false, reason: 'unverified' };
+  }
+  if (opp.is_active === false) {
+    return { visible: false, reason: 'inactive' };
+  }
+  if (opp.deadline && isDatePast(opp.deadline)) {
+    return { visible: false, reason: 'expired' };
+  }
+  if (opp.open_interview_date && isDatePast(opp.open_interview_date)) {
+    return { visible: false, reason: 'expired' };
+  }
+  return { visible: true, reason: null };
+}
+
+export function getCompanyRating(company) {
+  const raw = company?.rating ?? company?.review_rating;
+  if (raw === null || raw === undefined || Number.isNaN(Number(raw))) return null;
+  return Number(raw).toFixed(1);
+}
+
+export function getCompanyTrustScore(company) {
+  const raw = company?.trust_score;
+  if (raw === null || raw === undefined || Number.isNaN(Number(raw))) {
+    return company?.verification_status === 'Verified' ? 85 : 0;
+  }
+  return Math.max(0, Math.min(100, Math.round(Number(raw))));
+}
+
+export function isTopRecommendedOpportunity({ opp, matchPercent, userSkills, preferredDomain }) {
+  if (!opp) return false;
+  const domainMatches =
+    Boolean(preferredDomain) &&
+    preferredDomain !== 'All' &&
+    String(opp.domain || '').toLowerCase() === String(preferredDomain).toLowerCase();
+
+  if (userSkills.length > 0 && matchPercent >= 60) return true;
+  if (domainMatches && userSkills.length > 0 && matchPercent >= 33) return true;
+  if (domainMatches && userSkills.length === 0) return true;
+  return false;
 }
 
 // --- 1. Google Auth Helpers ---
@@ -237,13 +446,18 @@ export async function fetchCandidateProfile(userId) {
     data: {
       ...data,
       skills: normalizeSkillList(data.skills),
+      resume_text: data.resume_text || '',
+      preferred_domain: data.preferred_domain || 'All',
       preferred_work_mode: data.preferred_work_mode || 'All',
     },
     error: null,
   };
 }
 
-export async function updateCandidateProfile(user, { skills, preferred_work_mode }) {
+export async function updateCandidateProfile(
+  user,
+  { skills, resume_text, preferred_domain, preferred_work_mode }
+) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase is not configured.');
   }
@@ -252,16 +466,25 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
   }
 
   const cleanSkills = normalizeSkillList(skills);
-  const validModes = ['All', 'Remote', 'Hybrid', 'On-site'];
-  const safeMode = validModes.includes(preferred_work_mode) ? preferred_work_mode : 'All';
+  const safeMode = WORK_MODE_FILTERS.includes(preferred_work_mode)
+    ? preferred_work_mode
+    : 'All';
+  const safeDomain = DOMAIN_FILTERS.includes(preferred_domain)
+    ? preferred_domain
+    : 'All';
+  const cleanResume = String(resume_text || '').trim().slice(0, 20000);
 
-  // Try updating the existing profile row first (only allowed non-role fields).
+  const patch = {
+    skills: cleanSkills,
+    resume_text: cleanResume,
+    preferred_domain: safeDomain,
+    preferred_work_mode: safeMode,
+  };
+
+  // Try updating the existing profile row first (only non-role candidate fields)
   const { data: updated, error: updateError } = await supabase
     .from('profiles')
-    .update({
-      skills: cleanSkills,
-      preferred_work_mode: safeMode,
-    })
+    .update(patch)
     .eq('id', user.id)
     .select('*')
     .maybeSingle();
@@ -274,11 +497,13 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
     return {
       ...updated,
       skills: normalizeSkillList(updated.skills),
+      resume_text: updated.resume_text || '',
+      preferred_domain: updated.preferred_domain || 'All',
       preferred_work_mode: updated.preferred_work_mode || 'All',
     };
   }
 
-  // If the profile row doesn't exist yet for this OAuth user, create it safely (never assigning admin).
+  // Create profile row safely if missing (never assigning admin role)
   const displayName = getDisplayNameFromUser(user);
   const avatarUrl = getAvatarFromUser(user);
   const insertPayload = {
@@ -286,8 +511,7 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
     email: (user.email || '').toLowerCase(),
     name: displayName,
     profile_id: `stu-${user.id.slice(0, 8)}`,
-    skills: cleanSkills,
-    preferred_work_mode: safeMode,
+    ...patch,
   };
   if (avatarUrl) {
     insertPayload.avatar_url = avatarUrl;
@@ -300,17 +524,9 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
     .single();
 
   if (insertError) {
-    // Retry with minimal columns in case the table uses a leaner schema
     const { data: minimal, error: minimalError } = await supabase
       .from('profiles')
-      .upsert(
-        {
-          id: user.id,
-          skills: cleanSkills,
-          preferred_work_mode: safeMode,
-        },
-        { onConflict: 'id' }
-      )
+      .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
       .select('*')
       .single();
 
@@ -322,6 +538,8 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
     return {
       ...minimal,
       skills: normalizeSkillList(minimal.skills),
+      resume_text: minimal.resume_text || '',
+      preferred_domain: minimal.preferred_domain || 'All',
       preferred_work_mode: minimal.preferred_work_mode || 'All',
     };
   }
@@ -329,6 +547,8 @@ export async function updateCandidateProfile(user, { skills, preferred_work_mode
   return {
     ...inserted,
     skills: normalizeSkillList(inserted.skills),
+    resume_text: inserted.resume_text || '',
+    preferred_domain: inserted.preferred_domain || 'All',
     preferred_work_mode: inserted.preferred_work_mode || 'All',
   };
 }
@@ -349,7 +569,6 @@ export async function fetchUserApplications(userId) {
     return { data: joined.data, error: null };
   }
 
-  // Fallback without FK join in case foreign keys are configured differently
   const plain = await supabase
     .from('applications')
     .select('*')

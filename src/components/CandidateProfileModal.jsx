@@ -4,22 +4,27 @@ import {
   Briefcase,
   CheckCircle2,
   ClipboardList,
+  FileText,
   Loader2,
   Plus,
   Save,
   Sparkles,
   Target,
   User,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
+  DOMAIN_FILTERS,
+  WORK_MODE_FILTERS,
   computeSkillMatch,
+  extractSkillsFromResumeText,
   getAvatarFromUser,
   getDisplayNameFromUser,
+  inferDomainFromSkills,
+  isOpportunityEligibleForDisplay,
   normalizeSkillList,
 } from '../services/thiranSupabaseService';
-
-const WORK_MODES = ['All', 'Remote', 'Hybrid', 'On-site'];
 
 const SUGGESTED_SKILLS = [
   'React',
@@ -49,7 +54,10 @@ export default function CandidateProfileModal({
   const [tab, setTab] = useState(initialTab);
   const [skills, setSkills] = useState([]);
   const [skillInput, setSkillInput] = useState('');
+  const [resumeText, setResumeText] = useState('');
+  const [preferredDomain, setPreferredDomain] = useState('All');
   const [preferredWorkMode, setPreferredWorkMode] = useState('All');
+  const [extractMessage, setExtractMessage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [error, setError] = useState(null);
@@ -58,24 +66,43 @@ export default function CandidateProfileModal({
     if (open) {
       setTab(initialTab);
       setSkills(normalizeSkillList(profile?.skills || []));
+      setResumeText(profile?.resume_text || '');
+      setPreferredDomain(profile?.preferred_domain || 'All');
       setPreferredWorkMode(profile?.preferred_work_mode || 'All');
       setSkillInput('');
+      setExtractMessage(null);
       setFeedback(null);
       setError(null);
     }
   }, [open, initialTab, profile]);
+
+  const activeOpportunities = useMemo(
+    () => opportunities.filter((o) => isOpportunityEligibleForDisplay(o).visible),
+    [opportunities]
+  );
 
   const oppById = useMemo(
     () => Object.fromEntries(opportunities.map((o) => [o.id, o])),
     [opportunities]
   );
 
+  // Dynamic keyword pool combining standard tech/domain skills + all live required_skills
+  const extraOppKeywords = useMemo(() => {
+    const list = [];
+    for (const opp of opportunities) {
+      if (Array.isArray(opp.required_skills)) {
+        list.push(...opp.required_skills);
+      }
+    }
+    return normalizeSkillList(list);
+  }, [opportunities]);
+
   const matchPreviews = useMemo(() => {
-    return opportunities.map((opp) => ({
+    return activeOpportunities.map((opp) => ({
       opp,
       match: computeSkillMatch(skills, opp.required_skills || []),
     }));
-  }, [opportunities, skills]);
+  }, [activeOpportunities, skills]);
 
   if (!open || !authUser) return null;
 
@@ -83,11 +110,35 @@ export default function CandidateProfileModal({
   const displayName = getDisplayNameFromUser(authUser);
 
   const addSkillsFromText = (text) => {
-    const parsed = normalizeSkillList(text.split(',').map((s) => s.trim()).filter(Boolean));
+    const parsed = normalizeSkillList(
+      String(text || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
     if (parsed.length === 0) return;
     setSkills((prev) => normalizeSkillList([...prev, ...parsed]));
     setSkillInput('');
     setFeedback(null);
+  };
+
+  const handleExtractFromResume = () => {
+    const extracted = extractSkillsFromResumeText(resumeText, extraOppKeywords);
+    if (extracted.length === 0) {
+      setExtractMessage('No matching technical keywords found yet. Try pasting more skills or project text.');
+      return;
+    }
+    const merged = normalizeSkillList([...skills, ...extracted]);
+    const addedCount = merged.length - skills.length;
+    setSkills(merged);
+    if (preferredDomain === 'All') {
+      const inferred = inferDomainFromSkills(merged);
+      if (inferred) setPreferredDomain(inferred);
+    }
+    setFeedback(null);
+    setExtractMessage(
+      `Extracted ${extracted.length} keyword${extracted.length === 1 ? '' : 's'} (${addedCount} new added to your skills). Click Save Profile to sync.`
+    );
   };
 
   const handleToggleSkill = (skill) => {
@@ -107,16 +158,22 @@ export default function CandidateProfileModal({
     setError(null);
     setFeedback(null);
     try {
-      const finalSkills = skillInput.trim()
-        ? normalizeSkillList([...skills, ...skillInput.split(',')])
-        : skills;
+      const extracted = resumeText.trim()
+        ? extractSkillsFromResumeText(resumeText, extraOppKeywords)
+        : [];
+      const typedSkills = skillInput.trim() ? skillInput.split(',') : [];
+      const finalSkills = normalizeSkillList([...skills, ...extracted, ...typedSkills]);
       setSkills(finalSkills);
       setSkillInput('');
+
       await onSaveProfile({
         skills: finalSkills,
+        resume_text: resumeText,
+        preferred_domain: preferredDomain,
         preferred_work_mode: preferredWorkMode,
       });
-      setFeedback('Profile saved! Skill-gap scores updated across all opportunities.');
+      setExtractMessage(null);
+      setFeedback('Profile saved! Recommendations, Skill-Gap scores, and filters are now synced.');
     } catch (err) {
       setError(err?.message || 'Unable to save profile.');
     } finally {
@@ -134,7 +191,7 @@ export default function CandidateProfileModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[linear-gradient(155deg,rgba(248,245,255,0.96)_0%,rgba(239,243,255,0.95)_100%)] text-[#0F172A] shadow-2xl backdrop-blur-2xl"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[linear-gradient(155deg,rgba(248,245,255,0.97)_0%,rgba(239,243,255,0.96)_100%)] text-[#0F172A] shadow-2xl backdrop-blur-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-indigo-100/90 px-5 py-4 sm:px-7 sm:py-5">
@@ -178,7 +235,7 @@ export default function CandidateProfileModal({
                 : 'border border-indigo-200/70 bg-white/60 text-[#334155] hover:bg-white'
             }`}
           >
-            <User className="h-3.5 w-3.5" /> Profile &amp; Skills
+            <User className="h-3.5 w-3.5" /> Resume &amp; Skills
           </button>
           <button
             type="button"
@@ -210,10 +267,45 @@ export default function CandidateProfileModal({
                 </div>
               )}
 
-              {/* Skills Input */}
+              {/* Paste Resume Text + Keyword Extractor (PoC #2) */}
+              <div className="space-y-2 rounded-2xl border border-indigo-200/80 bg-white/65 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="resume-text-area"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#334155]"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#4F46E5]" />
+                    Paste Resume Text
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleExtractFromResume}
+                    disabled={!resumeText.trim()}
+                    className="btn-press inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#2563EB] px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-xs disabled:opacity-50"
+                  >
+                    <Wand2 className="h-3 w-3" /> Extract Skills
+                  </button>
+                </div>
+                <textarea
+                  id="resume-text-area"
+                  rows={4}
+                  value={resumeText}
+                  onChange={(e) => {
+                    setResumeText(e.target.value);
+                    setExtractMessage(null);
+                  }}
+                  placeholder="Paste your resume summary, skills, or project experience here (e.g. Built web apps with React, TypeScript, Tailwind CSS, Python, Machine Learning, SQL)..."
+                  className="w-full resize-y rounded-xl border border-indigo-200/80 bg-white/85 px-3.5 py-2.5 text-xs leading-relaxed text-[#0F172A] placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none sm:text-[13px]"
+                />
+                {extractMessage && (
+                  <p className="text-[11px] font-semibold text-[#4F46E5]">{extractMessage}</p>
+                )}
+              </div>
+
+              {/* Skills Chips & Manual Add */}
               <div className="space-y-2.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
-                  Your Skills ({skills.length})
+                  Extracted &amp; Saved Skills ({skills.length})
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -238,20 +330,19 @@ export default function CandidateProfileModal({
                   </button>
                 </div>
 
-                {/* Selected Skills */}
                 {skills.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {skills.map((skill) => (
                       <span
                         key={skill}
-                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#7C3AED]/12 to-[#2563EB]/12 px-3 py-1 text-xs font-semibold text-[#3730A3] ring-1 ring-indigo-200/90"
+                        className="inline-flex items-center gap-1 rounded-full bg-emerald-50/95 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/90"
                       >
                         {skill}
                         <button
                           type="button"
                           onClick={() => handleToggleSkill(skill)}
                           aria-label={`Remove ${skill}`}
-                          className="ml-0.5 rounded-full p-0.5 text-indigo-500 hover:bg-indigo-200/60 hover:text-indigo-800"
+                          className="ml-0.5 rounded-full p-0.5 text-emerald-600 hover:bg-emerald-200/60 hover:text-emerald-900"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -260,15 +351,12 @@ export default function CandidateProfileModal({
                   </div>
                 ) : (
                   <p className="text-xs text-[#64748B]">
-                    No skills added yet. Tap quick suggestions below or type your own.
+                    Paste your resume above or tap quick suggestions below.
                   </p>
                 )}
 
-                {/* Quick Suggestions */}
                 <div className="pt-1">
-                  <p className="mb-1.5 text-[11px] font-semibold text-[#64748B]">
-                    Quick Add:
-                  </p>
+                  <p className="mb-1.5 text-[11px] font-semibold text-[#64748B]">Quick Add:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {SUGGESTED_SKILLS.map((sk) => {
                       const active = skills.some((s) => s.toLowerCase() === sk.toLowerCase());
@@ -291,13 +379,38 @@ export default function CandidateProfileModal({
                 </div>
               </div>
 
-              {/* Preferred Work Mode */}
+              {/* Preferred Domain (PoC #6) */}
+              <div className="space-y-2">
+                <label
+                  htmlFor="profile-preferred-domain"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334155]"
+                >
+                  Preferred Domain
+                </label>
+                <select
+                  id="profile-preferred-domain"
+                  value={preferredDomain}
+                  onChange={(e) => {
+                    setPreferredDomain(e.target.value);
+                    setFeedback(null);
+                  }}
+                  className="w-full rounded-xl border border-indigo-200/80 bg-white/85 px-3.5 py-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#4F46E5] focus:outline-none sm:text-sm"
+                >
+                  {DOMAIN_FILTERS.map((domain) => (
+                    <option key={domain} value={domain}>
+                      {domain}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Preferred Work Mode (PoC #7) */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Preferred Work Mode
                 </label>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {WORK_MODES.map((mode) => {
+                  {WORK_MODE_FILTERS.map((mode) => {
                     const active = preferredWorkMode === mode;
                     return (
                       <button
@@ -345,7 +458,7 @@ export default function CandidateProfileModal({
                                 ? 'text-emerald-700'
                                 : match.matchPercent >= 40
                                   ? 'text-indigo-700'
-                                  : 'text-amber-700'
+                                  : 'text-rose-700'
                             }`}
                           >
                             {match.matchPercent}%
@@ -353,14 +466,18 @@ export default function CandidateProfileModal({
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#2563EB]"
+                            className={`h-full rounded-full ${
+                              match.matchPercent >= 70
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                                : 'bg-gradient-to-r from-[#7C3AED] to-[#2563EB]'
+                            }`}
                             style={{ width: `${match.matchPercent}%` }}
                           />
                         </div>
                         {match.missingSkills.length > 0 ? (
                           <p className="mt-1 text-[11px] text-[#475569]">
                             Missing:{' '}
-                            <strong className="text-amber-800">
+                            <strong className="text-rose-700">
                               {match.missingSkills.join(', ')}
                             </strong>
                           </p>

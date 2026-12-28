@@ -608,30 +608,37 @@ export default function App() {
 
   const handleOpenProfile = (tab = 'profile') => {
     if (!authUser) {
-      handleGoogleSignIn();
+      navigate('login');
       return;
     }
     setProfileModalTab(tab);
     setProfileModalOpen(true);
   };
 
-  const handleSaveCandidateProfile = async ({ skills, preferred_work_mode }) => {
+  const handleSaveCandidateProfile = async ({
+    skills,
+    resume_text,
+    preferred_domain,
+    preferred_work_mode,
+  }) => {
     if (!authUser) {
-      throw new Error('Please sign in with Google first.');
+      throw new Error('Please sign in first.');
     }
     const updated = await updateCandidateProfile(authUser, {
       skills,
+      resume_text,
+      preferred_domain,
       preferred_work_mode,
     });
     setCandidateProfile(updated);
-    notify('Profile skills and preferred work mode saved.');
+    notify('Resume, skills, preferred domain, and work mode saved.');
     return updated;
   };
 
   const handleApplyOpportunity = async (opportunity) => {
     if (!authUser) {
-      notify('Sign in with Google to apply for this opportunity.');
-      handleGoogleSignIn();
+      notify('Please sign in to apply for this opportunity.');
+      navigate('login');
       return;
     }
     if (!opportunity?.id) return;
