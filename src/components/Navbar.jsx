@@ -59,8 +59,13 @@ export default function Navbar({
               onNavigate('home');
               setMobileMenuOpen(false);
             }}
-            className="btn-press flex items-center text-left focus:outline-none"
+            className="btn-press flex items-center gap-2.5 text-left focus:outline-none"
           >
+            <img
+              src="/assets/aistudio/Logo_35f6bb7e.png"
+              alt="THIRAN X logo"
+              className="h-9 w-9 shrink-0 rounded-full object-cover shadow-[0_4px_14px_-4px_rgba(124,58,237,0.35)] sm:h-10 sm:w-10"
+            />
             <span className="font-display text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-[22px]">
               THIRAN{' '}
               <span className="bg-gradient-to-br from-[#812BFF] via-[#4F46E5] to-[#06B6D4] bg-clip-text text-transparent">

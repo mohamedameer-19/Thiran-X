@@ -757,13 +757,20 @@ export default function LandingHome({
       {/* Public Landing Page Footer */}
       <footer className="rounded-3xl border border-white/45 bg-transparent backdrop-blur-[3px]">
         <div className="flex flex-col gap-4 px-5 py-6 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <div className="space-y-1">
-            <p className="font-display text-sm font-extrabold text-[#0F172A]">
-              THIRAN{' '}
-              <span className="bg-gradient-to-br from-[#812BFF] via-[#4F46E5] to-[#06B6D4] bg-clip-text text-transparent">
-                X
-              </span>
-            </p>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <img
+                src="/assets/aistudio/Logo_35f6bb7e.png"
+                alt="THIRAN X logo"
+                className="h-7 w-7 shrink-0 rounded-full object-cover shadow-[0_3px_10px_-3px_rgba(124,58,237,0.35)]"
+              />
+              <p className="font-display text-sm font-extrabold text-[#0F172A]">
+                THIRAN{' '}
+                <span className="bg-gradient-to-br from-[#812BFF] via-[#4F46E5] to-[#06B6D4] bg-clip-text text-transparent">
+                  X
+                </span>
+              </p>
+            </div>
             <p className="text-[11px] text-[#475569]">
               © 2026 Thiran X · Verified jobs, internships, skill-gap analysis &amp; application tracking.
             </p>

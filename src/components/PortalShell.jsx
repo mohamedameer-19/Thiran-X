@@ -39,23 +39,11 @@ export default function PortalShell({
               onClick={onGoPublicHome}
               className="btn-press flex items-center gap-2.5 text-left"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1677FF] via-[#812BFF] to-[#E02BFF] p-[2px] shadow-[0_6px_18px_-4px_rgba(129,43,255,0.48)] ring-2 ring-violet-400/20">
-                <div className="flex h-full w-full items-center justify-center rounded-full bg-white/95 backdrop-blur-sm">
-                  <svg viewBox="0 0 36 36" className="h-5 w-5" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="thiranx-portal-mark" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#1677FF" />
-                        <stop offset="52%" stopColor="#812BFF" />
-                        <stop offset="100%" stopColor="#E02BFF" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M5 7 L13 7 L18 14.5 L23 7 L31 7 L21.5 18 L31 29 L23 29 L18 21.5 L13 29 L5 29 L14.5 18 Z"
-                      fill="url(#thiranx-portal-mark)"
-                    />
-                  </svg>
-                </div>
-              </div>
+              <img
+                src="/assets/aistudio/Logo_35f6bb7e.png"
+                alt="THIRAN X logo"
+                className="h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_6px_18px_-4px_rgba(129,43,255,0.42)]"
+              />
               <div>
                 <span className="font-display text-lg font-extrabold tracking-[0.12em]">
                   THIRAN X
@@ -181,9 +169,16 @@ export default function PortalShell({
             >
               <div className="space-y-4 overflow-y-auto">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-lg font-extrabold tracking-[0.12em]">
-                    THIRAN X
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/assets/aistudio/Logo_35f6bb7e.png"
+                      alt="THIRAN X logo"
+                      className="h-8 w-8 shrink-0 rounded-full object-cover shadow-[0_4px_12px_-3px_rgba(129,43,255,0.38)]"
+                    />
+                    <span className="font-display text-lg font-extrabold tracking-[0.12em]">
+                      THIRAN X
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setMobileDrawer(false)}

@@ -11,8 +11,13 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="btn-press flex items-center gap-2 text-left"
+              className="btn-press flex items-center gap-3 text-left"
             >
+              <img
+                src="/assets/aistudio/Logo_35f6bb7e.png"
+                alt="THIRAN X logo"
+                className="h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_4px_14px_-4px_rgba(124,58,237,0.35)]"
+              />
               <div>
                 <span className="font-display text-2xl font-extrabold tracking-tight text-[#0F172A]">
                   THIRAN{' '}
