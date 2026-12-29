@@ -362,6 +362,13 @@ export async function startGoogleSignIn() {
     );
   }
 
+  try {
+    localStorage.setItem('auth_intent', 'login');
+    localStorage.setItem('selected_role', 'student');
+  } catch {
+    // ignore storage restrictions
+  }
+
   const redirectTo =
     typeof window !== 'undefined' ? window.location.origin : undefined;
 

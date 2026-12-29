@@ -15,13 +15,18 @@ import {
   User,
 } from 'lucide-react';
 import {
+  clearPendingOtpStorage,
   getEmailTypoSuggestion,
+  getPendingOtpEmail,
+  getPendingOtpMeta,
   loginWithCredentials,
   logoutSession,
   registerAccount,
   resendVerificationEmail,
   resetPasswordForEmail,
   sendLoginOtp,
+  setAuthIntent,
+  setPendingOtpStorage,
   signInWithGoogle,
   verifyEmailOtpCode,
   verifyMfaChallenge,
@@ -112,30 +117,40 @@ export default function AuthViews({
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
-  // Email OTP verification challenge state (6-digit OTP only)
-  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('');
-  const [pendingOtpMeta, setPendingOtpMeta] = useState(null);
+  // Email OTP verification challenge state (6-digit OTP only, persisted across remounts)
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState(
+    () => (initialOtpEmail || '').trim().toLowerCase() || getPendingOtpEmail()
+  );
+  const [pendingOtpMeta, setPendingOtpMeta] = useState(() => getPendingOtpMeta());
   const [verifyOtpCode, setVerifyOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendingOtp, setResendingOtp] = useState(false);
 
+  const showOtpBox = Boolean(pendingVerifyEmail || getPendingOtpEmail());
+
   useEffect(() => {
     if (initialOtpEmail) {
       const clean = initialOtpEmail.trim().toLowerCase();
+      const storedMeta = getPendingOtpMeta();
+      const nextMeta =
+        storedMeta && storedMeta.email === clean
+          ? storedMeta
+          : {
+              email: clean,
+              method: 'signup',
+              isNewSignup: mode === 'signup',
+              isExistingAccount: mode !== 'signup',
+              isLoginFlow: mode !== 'signup',
+              role,
+              extra: null,
+            };
+      setPendingOtpStorage(clean, nextMeta);
       setPendingVerifyEmail(clean);
-      setPendingOtpMeta({
-        email: clean,
-        method: 'signup',
-        isNewSignup: false,
-        isExistingAccount: true,
-        isLoginFlow: true,
-        role,
-        extra: null,
-      });
-      setSuccessMsg(`Please enter the 6-digit OTP code sent to ${clean} to verify your email.`);
+      setPendingOtpMeta(nextMeta);
+      setSuccessMsg(`We sent a 6-digit code to ${clean}. Enter it below to verify your email.`);
       onClearInitialOtpEmail?.();
     }
-  }, [initialOtpEmail, onClearInitialOtpEmail, role]);
+  }, [initialOtpEmail, onClearInitialOtpEmail, role, mode]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -145,15 +160,20 @@ export default function AuthViews({
 
   const emailTypo = mode === 'signup' ? getEmailTypoSuggestion(email) : null;
 
-  // Reset button state when returning via browser Back/Forward cache, focus, or mode change
+  // Reset OAuth button state on focus/back navigation without clearing an active 6-digit OTP step
   useEffect(() => {
     setGoogleLoading(false);
     setGoogleOAuthUrl('');
-    setPendingVerifyEmail('');
-    setPendingOtpMeta(null);
-    setVerifyOtpCode('');
-    setResetOtpSent(false);
-    setResetOtpCode('');
+    if (mode === 'forgot-password') {
+      setResetOtpSent(false);
+      setResetOtpCode('');
+    }
+    const storedOtpEmail = getPendingOtpEmail();
+    if (storedOtpEmail && !pendingVerifyEmail) {
+      setPendingVerifyEmail(storedOtpEmail);
+      const storedMeta = getPendingOtpMeta();
+      if (storedMeta) setPendingOtpMeta(storedMeta);
+    }
     const resetGoogleState = () => setGoogleLoading(false);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') setGoogleLoading(false);
@@ -180,7 +200,9 @@ export default function AuthViews({
     window.__thiranxGoogleResetTimer = window.setTimeout(() => setGoogleLoading(false), 2500);
     try {
       onClearExternalError?.();
-      const result = await signInWithGoogle(role, { isSignup: mode === 'signup' });
+      const isRegister = mode === 'signup';
+      setAuthIntent(isRegister ? 'register' : 'login', role);
+      const result = await signInWithGoogle(role, { isSignup: isRegister });
       if (result?.blockedInIframe && result?.url) {
         window.clearTimeout(window.__thiranxGoogleResetTimer);
         setGoogleLoading(false);
@@ -211,8 +233,7 @@ export default function AuthViews({
     try {
       if (loginMethod === 'otp') {
         const res = await sendLoginOtp({ email });
-        setPendingVerifyEmail(res.email);
-        setPendingOtpMeta({
+        const loginOtpMeta = {
           email: res.email,
           method: 'email',
           isNewSignup: false,
@@ -220,10 +241,13 @@ export default function AuthViews({
           isLoginFlow: true,
           role,
           extra: null,
-        });
+        };
+        setPendingOtpStorage(res.email, loginOtpMeta);
+        setPendingVerifyEmail(res.email);
+        setPendingOtpMeta(loginOtpMeta);
         setVerifyOtpCode('');
         setResendCooldown(30);
-        setSuccessMsg(`We sent a 6-digit login OTP to ${res.email}.`);
+        setSuccessMsg(`We sent a 6-digit code to ${res.email}.`);
         onNotify?.('6-digit login OTP sent to your email.');
         return;
       }
@@ -237,8 +261,7 @@ export default function AuthViews({
     } catch (err) {
       if (err?.code === 'EMAIL_NOT_CONFIRMED') {
         const targetEmail = err.email || email.trim().toLowerCase();
-        setPendingVerifyEmail(targetEmail);
-        setPendingOtpMeta({
+        const unconfirmedMeta = {
           email: targetEmail,
           method: err.otpMethod || 'signup',
           isNewSignup: false,
@@ -246,11 +269,14 @@ export default function AuthViews({
           isLoginFlow: true,
           role,
           extra: null,
-        });
+        };
+        setPendingOtpStorage(targetEmail, unconfirmedMeta);
+        setPendingVerifyEmail(targetEmail);
+        setPendingOtpMeta(unconfirmedMeta);
         setVerifyOtpCode('');
         setResendCooldown(30);
         setError('');
-        setSuccessMsg(`We sent a 6-digit OTP code to ${targetEmail}.`);
+        setSuccessMsg(`We sent a 6-digit code to ${targetEmail}.`);
         return;
       }
       if (
@@ -268,20 +294,23 @@ export default function AuthViews({
 
   const handleVerifyEmailOtp = async (e) => {
     e.preventDefault();
-    if (!pendingVerifyEmail) return;
+    const targetEmail = pendingVerifyEmail || getPendingOtpEmail();
+    if (!targetEmail) return;
+    const meta = pendingOtpMeta || getPendingOtpMeta();
     setError('');
     setSuccessMsg('');
     setLoading(true);
     try {
       const session = await verifyEmailOtpCode({
-        email: pendingVerifyEmail,
+        email: targetEmail,
         code: verifyOtpCode,
-        expectedRole: role,
-        otpMethod: pendingOtpMeta?.method || 'signup',
-        pendingProfile: pendingOtpMeta,
-        isLoginFlow: Boolean(pendingOtpMeta?.isLoginFlow),
+        expectedRole: meta?.role || role,
+        otpMethod: meta?.method || 'signup',
+        pendingProfile: meta,
+        isLoginFlow: Boolean(meta?.isLoginFlow),
       });
-      const signupExtra = pendingOtpMeta?.extra || null;
+      const signupExtra = meta?.extra || null;
+      clearPendingOtpStorage();
       setPendingVerifyEmail('');
       setPendingOtpMeta(null);
       setVerifyOtpCode('');
@@ -289,6 +318,7 @@ export default function AuthViews({
       onAuthSuccess(session, signupExtra);
     } catch (err) {
       if (err?.code === 'PROFILE_DELETED') {
+        clearPendingOtpStorage();
         setPendingVerifyEmail('');
         setPendingOtpMeta(null);
         setVerifyOtpCode('');
@@ -372,23 +402,26 @@ export default function AuthViews({
         newCompanyDomain: registerNewCompany ? newCompanyDomain : '',
       });
       if (result?.requiresEmailConfirmation) {
-        const targetEmail = result.email || email.trim().toLowerCase();
-        setPendingVerifyEmail(targetEmail);
-        setPendingOtpMeta({
+        const targetEmail = (result.email || email).trim().toLowerCase();
+        const nextMeta = {
           email: targetEmail,
           method: result.otpMethod || 'signup',
           isNewSignup: Boolean(result.isNewSignup),
           isExistingAccount: Boolean(result.isExistingAccount),
+          isLoginFlow: false,
           role: result.pendingRole || role,
           fullName: result.pendingName || name.trim(),
           profileId: result.pendingProfileId || null,
           companyId: result.pendingCompanyId || null,
           extra: result.extra || null,
-        });
+        };
+        setPendingOtpStorage(targetEmail, nextMeta);
+        setPendingVerifyEmail(targetEmail);
+        setPendingOtpMeta(nextMeta);
         setVerifyOtpCode('');
         setResendCooldown(30);
         setSuccessMsg(
-          result.message || `We sent a 6-digit OTP code to ${targetEmail}.`
+          result.message || `We sent a 6-digit code to ${targetEmail}.`
         );
         onNotify?.('6-digit OTP sent to your email.');
         return;
@@ -565,7 +598,7 @@ export default function AuthViews({
 
         {/* Right Form Surface */}
         <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-lg sm:p-7">
-          {mode !== 'forgot-password' && !mfaChallenge && !pendingVerifyEmail && (
+          {mode !== 'forgot-password' && !mfaChallenge && !showOtpBox && (
             <div
               className={`mb-5 grid gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 ${
                 mode === 'signup' ? 'grid-cols-2' : 'grid-cols-3'
@@ -687,7 +720,7 @@ export default function AuthViews({
             </form>
           )}
 
-          {pendingVerifyEmail && !mfaChallenge && (
+          {showOtpBox && !mfaChallenge && (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-xl border border-indigo-200/80 bg-indigo-50/75 p-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#2563EB] text-white">
@@ -696,9 +729,11 @@ export default function AuthViews({
                 <div className="min-w-0 text-xs">
                   <p className="font-bold text-slate-900">Enter 6-Digit OTP Code</p>
                   <p className="mt-1 break-all text-slate-700">
-                    Enter the 6-digit verification code sent to{' '}
-                    <strong className="text-slate-900">{pendingVerifyEmail}</strong> to verify your
-                    account and open your dashboard.
+                    We sent a 6-digit code to{' '}
+                    <strong className="text-slate-900">
+                      {pendingVerifyEmail || getPendingOtpEmail()}
+                    </strong>
+                    . Enter it below to verify your account.
                   </p>
                 </div>
               </div>
@@ -728,7 +763,7 @@ export default function AuthViews({
                   disabled={loading || resendingOtp || verifyOtpCode.length !== 6}
                   className="btn-accent btn-press flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold disabled:opacity-60"
                 >
-                  <span>{loading ? 'Verifying OTP...' : 'Verify OTP & Continue'}</span>
+                  <span>{loading ? 'Verifying OTP...' : 'Verify OTP'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
@@ -750,13 +785,16 @@ export default function AuthViews({
                   type="button"
                   disabled={loading || resendingOtp}
                   onClick={() => {
+                    clearPendingOtpStorage();
                     setPendingVerifyEmail('');
                     setPendingOtpMeta(null);
                     setVerifyOtpCode('');
                     setEmail('');
                     setError('');
                     setSuccessMsg('');
-                    onNavigate('signup');
+                    if (mode !== 'signup' && mode !== 'login') {
+                      onNavigate('signup');
+                    }
                   }}
                   className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-60"
                 >
@@ -766,7 +804,7 @@ export default function AuthViews({
             </div>
           )}
 
-          {mode === 'login' && !mfaChallenge && !pendingVerifyEmail && (
+          {mode === 'login' && !mfaChallenge && !showOtpBox && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 text-xs">
                 <button
@@ -951,7 +989,7 @@ export default function AuthViews({
             </form>
           )}
 
-          {mode === 'signup' && !pendingVerifyEmail && (
+          {mode === 'signup' && !showOtpBox && (
             <form onSubmit={handleSignup} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">

@@ -6,10 +6,14 @@ const AUTH_USERS_KEY = 'thiranx_auth_users_v1';
 const AUTH_SESSION_KEY = 'thiranx_auth_session_v1';
 const OAUTH_PENDING_ROLE_KEY = 'thiranx_pending_oauth_role_v1';
 
+export const AUTH_INTENT_KEY = 'auth_intent';
+export const SELECTED_ROLE_KEY = 'selected_role';
+export const PENDING_OTP_EMAIL_KEY = 'pending_otp_email';
+export const PENDING_OTP_META_KEY = 'pending_otp_meta';
+
 export const PROFILE_REMOVED_MESSAGE = 'Your account profile was removed or deactivated.';
-export const UNREGISTERED_ACCOUNT_MESSAGE =
-  'No registered account found. Please complete registration first.';
-export const ACCOUNT_NOT_FOUND_MESSAGE = 'Account not found. Please register first.';
+export const UNREGISTERED_ACCOUNT_MESSAGE = 'No account found. Please register first.';
+export const ACCOUNT_NOT_FOUND_MESSAGE = 'No account found. Please register first.';
 
 function createProfileDeletedError(message = PROFILE_REMOVED_MESSAGE) {
   const err = new Error(message);
@@ -17,7 +21,7 @@ function createProfileDeletedError(message = PROFILE_REMOVED_MESSAGE) {
   return err;
 }
 
-function isUserEmailConfirmed(user) {
+export function isUserEmailConfirmed(user) {
   if (!user) return false;
   if (user.email_confirmed_at || user.confirmed_at) return true;
   const provider = String(user.app_metadata?.provider || '').toLowerCase();
@@ -242,8 +246,94 @@ function sanitizeTotpCode(code) {
   return String(code || '').replace(/\D/g, '').slice(0, 6);
 }
 
+export function getAuthIntent() {
+  try {
+    const val = localStorage.getItem(AUTH_INTENT_KEY);
+    if (val === 'register' || val === 'login') return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSelectedRole() {
+  try {
+    const val = localStorage.getItem(SELECTED_ROLE_KEY);
+    if (val === 'recruiter' || val === 'student') return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthIntent(intent, role = 'student') {
+  const safeIntent = intent === 'register' ? 'register' : 'login';
+  const safeRole = role === 'recruiter' ? 'recruiter' : 'student';
+  try {
+    localStorage.setItem(AUTH_INTENT_KEY, safeIntent);
+    if (safeIntent === 'register') {
+      localStorage.setItem(SELECTED_ROLE_KEY, safeRole);
+    } else {
+      localStorage.setItem(SELECTED_ROLE_KEY, safeRole);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthIntent() {
+  try {
+    localStorage.removeItem(AUTH_INTENT_KEY);
+    localStorage.removeItem(SELECTED_ROLE_KEY);
+    sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getPendingOtpEmail() {
+  try {
+    return (localStorage.getItem(PENDING_OTP_EMAIL_KEY) || '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+export function getPendingOtpMeta() {
+  try {
+    const raw = localStorage.getItem(PENDING_OTP_META_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPendingOtpStorage(email, meta = null) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  try {
+    if (cleanEmail) {
+      localStorage.setItem(PENDING_OTP_EMAIL_KEY, cleanEmail);
+    }
+    if (meta) {
+      localStorage.setItem(PENDING_OTP_META_KEY, JSON.stringify({ ...meta, email: cleanEmail }));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearPendingOtpStorage() {
+  try {
+    localStorage.removeItem(PENDING_OTP_EMAIL_KEY);
+    localStorage.removeItem(PENDING_OTP_META_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function setPendingOAuthIntent({ role, isSignup = false }) {
   const safeRole = role === 'recruiter' ? 'recruiter' : 'student';
+  setAuthIntent(isSignup ? 'register' : 'login', safeRole);
   try {
     sessionStorage.setItem(
       OAUTH_PENDING_ROLE_KEY,
@@ -259,6 +349,15 @@ function setPendingOAuthIntent({ role, isSignup = false }) {
 }
 
 export function peekPendingOAuthIntent() {
+  const intent = getAuthIntent();
+  const storedRole = getSelectedRole();
+  if (intent) {
+    return {
+      role: storedRole || 'student',
+      isSignup: intent === 'register',
+      origin: intent === 'register' ? 'signup' : 'login',
+    };
+  }
   try {
     const raw = sessionStorage.getItem(OAUTH_PENDING_ROLE_KEY);
     if (!raw) return null;
@@ -280,11 +379,7 @@ export function peekPendingOAuthIntent() {
 }
 
 function clearPendingOAuthIntent() {
-  try {
-    sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
-  } catch {
-    // ignore
-  }
+  clearAuthIntent();
 }
 
 function sanitizeClientSignupRole(rawRole) {
@@ -371,6 +466,58 @@ export async function upsertUserProfileAndRole({
   return upserted;
 }
 
+// Best-effort creation of corresponding public.students or public.recruiters row on explicit registration
+export async function upsertStudentOrRecruiterRow({
+  user,
+  role,
+  fullName,
+  profileId = null,
+  companyId = null,
+  extra = null,
+}) {
+  if (!isSupabaseConfigured || !supabase || !user?.id) return;
+  const safeRole = sanitizeClientSignupRole(role);
+  const cleanEmail = (user.email || '').trim().toLowerCase();
+  const cleanName = String(fullName || '').trim() || deriveNameFromEmail(cleanEmail);
+  const resolvedProfileId =
+    profileId || `${safeRole === 'recruiter' ? 'rec' : 'stu'}-${user.id.slice(0, 8)}`;
+
+  try {
+    if (safeRole === 'student') {
+      await supabase.from('students').upsert(
+        {
+          student_id: resolvedProfileId,
+          name: cleanName,
+          email: cleanEmail,
+          degree: extra?.degree || 'B.Tech Computer Science',
+          cgpa: Number(extra?.cgpa) || 8.0,
+          batch: Number(extra?.batch) || 2026,
+          city: extra?.city || 'Bengaluru',
+          district: extra?.city || 'Bengaluru Urban',
+          preferred_work_mode: 'All',
+          skills: ['JavaScript', 'React.js', 'SQL', 'Git'],
+          status: 'Active',
+        },
+        { onConflict: 'student_id' }
+      );
+    } else if (safeRole === 'recruiter' && companyId) {
+      await supabase.from('recruiters').upsert(
+        {
+          recruiter_id: resolvedProfileId,
+          company_id: companyId,
+          name: cleanName,
+          email: cleanEmail,
+          title: 'Talent Acquisition Lead',
+          status: 'Active',
+        },
+        { onConflict: 'recruiter_id' }
+      );
+    }
+  } catch {
+    // Ignore if optional students/recruiters tables or RLS policies differ in live DB
+  }
+}
+
 export async function verifyProfileRowExists(user) {
   if (!isSupabaseConfigured || !supabase || !user?.id) {
     return { exists: true, profile: null, error: null };
@@ -405,14 +552,22 @@ export function deriveNameFromEmail(email) {
 
 export async function resolveSupabaseProfile(
   user,
-  { allowCreateFromSignup = false, isLoginFlow = false } = {}
+  { allowCreateFromSignup = false, isLoginFlow = false, isOAuthReturn = false } = {}
 ) {
   if (!supabase || !user) return null;
 
   // Enforce email confirmation before granting access to any portal/session
   if (!isUserEmailConfirmed(user)) {
     saveSession(null);
-    throw createEmailNotConfirmedError((user.email || '').toLowerCase(), 'signup');
+    const unverifiedEmail = (user.email || '').trim().toLowerCase();
+    if (unverifiedEmail) {
+      setPendingOtpStorage(unverifiedEmail, {
+        ...(getPendingOtpMeta() || {}),
+        email: unverifiedEmail,
+        method: getPendingOtpMeta()?.method || 'signup',
+      });
+    }
+    throw createEmailNotConfirmedError(unverifiedEmail, getPendingOtpMeta()?.method || 'signup');
   }
 
   const { data: existingProfile, error: profileError } = await supabase
@@ -422,26 +577,33 @@ export async function resolveSupabaseProfile(
     .maybeSingle();
 
   const meta = user.user_metadata || {};
+  const intent = getAuthIntent();
   const pendingIntent = peekPendingOAuthIntent();
-  const canCreateProfile =
-    !isLoginFlow &&
-    (allowCreateFromSignup ||
-      Boolean(pendingIntent?.isSignup && pendingIntent?.origin === 'signup') ||
-      meta.signup_pending_profile === true);
+  const isRegisterIntent = intent === 'register';
+  const canCreateProfile = !isLoginFlow && (allowCreateFromSignup || isRegisterIntent);
 
   let profile = existingProfile || null;
 
   if (!profileError && !profile) {
     if (canCreateProfile) {
       const selectedRole = sanitizeClientSignupRole(
-        pendingIntent?.role || meta.role || 'student'
+        getSelectedRole() || pendingIntent?.role || meta.role || 'student'
       );
       const cleanName = (meta.full_name || meta.name || '').trim() || deriveNameFromEmail(user.email);
+      const generatedProfileId =
+        meta.profile_id || `${selectedRole === 'recruiter' ? 'rec' : 'stu'}-${user.id.slice(0, 8)}`;
       profile = await upsertUserProfileAndRole({
         user,
         role: selectedRole,
         fullName: cleanName,
-        profileId: meta.profile_id || null,
+        profileId: generatedProfileId,
+        companyId: meta.company_id || null,
+      });
+      await upsertStudentOrRecruiterRow({
+        user,
+        role: selectedRole,
+        fullName: cleanName,
+        profileId: generatedProfileId,
         companyId: meta.company_id || null,
       });
       clearPendingOAuthIntent();
@@ -451,8 +613,10 @@ export async function resolveSupabaseProfile(
           .catch(() => {});
       }
     } else {
-      // No row in public.profiles: block unregistered Login flows & admin-deleted profiles.
-      const cameFromLogin = isLoginFlow || pendingIntent?.origin === 'login';
+      // No row in public.profiles and intent !== 'register': block unregistered Google/email logins.
+      const hadActiveSavedSession = Boolean(getSavedSession());
+      const cameFromLogin =
+        isLoginFlow || isOAuthReturn || intent === 'login' || !hadActiveSavedSession;
       clearPendingOAuthIntent();
       await supabase.auth.signOut().catch(() => {});
       saveSession(null);
@@ -494,7 +658,7 @@ export async function resolveSupabaseProfile(
 
 let inFlightRestorePromise = null;
 
-export async function restoreSupabaseSession() {
+export async function restoreSupabaseSession({ isOAuthReturn = false } = {}) {
   if (!isSupabaseConfigured || !supabase) return null;
   if (inFlightRestorePromise) return inFlightRestorePromise;
 
@@ -509,7 +673,7 @@ export async function restoreSupabaseSession() {
       return null;
     }
 
-    const profile = await resolveSupabaseProfile(activeSession.user);
+    const profile = await resolveSupabaseProfile(activeSession.user, { isOAuthReturn });
     if (!profile) return null;
 
     const appSession = { ...profile, aal: aal?.currentLevel || 'aal1' };
@@ -807,11 +971,33 @@ export async function registerAccount({
       (!error && Array.isArray(data?.user?.identities) && data.user.identities.length === 0);
 
     if (isAlreadyRegistered) {
-      const otpRes = await sendSignupOtpFallback(cleanEmail);
+      let otpMethod = 'signup';
+      let message = `We sent a 6-digit code to ${cleanEmail}. Enter it below to verify your account.`;
+      try {
+        const otpRes = await sendSignupOtpFallback(cleanEmail);
+        otpMethod = otpRes.method;
+        message = `A fresh 6-digit code has been sent to ${cleanEmail}. Enter it below to continue.`;
+      } catch (resendErr) {
+        message = `Enter the 6-digit code sent to ${cleanEmail}. (${resendErr?.message || 'You can resend after the cooldown.'})`;
+      }
+      const pendingMeta = {
+        email: cleanEmail,
+        method: otpMethod,
+        isNewSignup: false,
+        isExistingAccount: true,
+        isLoginFlow: false,
+        role: safeRole,
+        fullName: cleanName,
+        profileId,
+        companyId: targetCompanyId,
+        extra,
+      };
+      setPendingOtpStorage(cleanEmail, pendingMeta);
+      setAuthIntent('register', safeRole);
       return {
         requiresEmailConfirmation: true,
         email: cleanEmail,
-        otpMethod: otpRes.method,
+        otpMethod,
         isExistingAccount: true,
         isNewSignup: false,
         pendingName: cleanName,
@@ -819,7 +1005,7 @@ export async function registerAccount({
         pendingProfileId: profileId,
         pendingCompanyId: targetCompanyId,
         extra,
-        message: `A fresh 6-digit OTP code has been sent to ${cleanEmail}. Enter it below to continue.`,
+        message,
       };
     }
 
@@ -827,7 +1013,26 @@ export async function registerAccount({
       throw new Error(error.message || 'Unable to create account.');
     }
 
-    if (!data?.session) {
+    // Never treat an unverified account as logged in — always show the 6-digit OTP box.
+    if (!data?.session || !isUserEmailConfirmed(data?.user)) {
+      if (data?.session) {
+        await supabase.auth.signOut().catch(() => {});
+      }
+      saveSession(null);
+      const pendingMeta = {
+        email: cleanEmail,
+        method: 'signup',
+        isNewSignup: true,
+        isExistingAccount: false,
+        isLoginFlow: false,
+        role: safeRole,
+        fullName: cleanName,
+        profileId,
+        companyId: targetCompanyId,
+        extra,
+      };
+      setPendingOtpStorage(cleanEmail, pendingMeta);
+      setAuthIntent('register', safeRole);
       return {
         requiresEmailConfirmation: true,
         email: cleanEmail,
@@ -839,7 +1044,7 @@ export async function registerAccount({
         pendingProfileId: profileId,
         pendingCompanyId: targetCompanyId,
         extra,
-        message: `We sent a 6-digit OTP code to ${cleanEmail}. Enter it below to verify your account.`,
+        message: `We sent a 6-digit code to ${cleanEmail}. Enter it below to verify your account.`,
       };
     }
 
@@ -850,6 +1055,16 @@ export async function registerAccount({
       profileId,
       companyId: targetCompanyId,
     });
+    await upsertStudentOrRecruiterRow({
+      user: data.user,
+      role: safeRole,
+      fullName: cleanName,
+      profileId,
+      companyId: targetCompanyId,
+      extra,
+    });
+    clearPendingOtpStorage();
+    clearAuthIntent();
     const profile = await resolveSupabaseProfile(data.user, { allowCreateFromSignup: true });
     const session = { ...profile, aal: 'aal1' };
     saveSession(session);
@@ -1053,6 +1268,14 @@ export async function verifyEmailOtpCode({
         profileId: pendingProfile?.profileId || user.user_metadata?.profile_id || null,
         companyId: pendingProfile?.companyId || user.user_metadata?.company_id || null,
       });
+      await upsertStudentOrRecruiterRow({
+        user,
+        role: selectedRole,
+        fullName,
+        profileId: pendingProfile?.profileId || user.user_metadata?.profile_id || null,
+        companyId: pendingProfile?.companyId || user.user_metadata?.company_id || null,
+        extra: pendingProfile?.extra || null,
+      });
     }
   }
 
@@ -1065,12 +1288,15 @@ export async function verifyEmailOtpCode({
     await supabase.auth.signOut().catch(() => {});
     throw new Error(`This account belongs to the ${profile.role} portal.`);
   }
+  clearPendingOtpStorage();
+  clearAuthIntent();
   const session = { ...profile, aal: 'aal1' };
   saveSession(session);
   return session;
 }
 
 export async function logoutSession() {
+  clearAuthIntent();
   if (isSupabaseConfigured && supabase) {
     try {
       await supabase.auth.signOut();

@@ -131,49 +131,11 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Auto-create profile on Supabase Auth signup (never permits self-signup as 'admin')
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  requested_role TEXT;
-  safe_role TEXT;
-  generated_profile_id TEXT;
-BEGIN
-  requested_role := COALESCE(NEW.raw_user_meta_data->>'role', 'student');
-  IF requested_role IN ('student', 'recruiter') THEN
-    safe_role := requested_role;
-  ELSE
-    safe_role := 'student';
-  END IF;
-
-  generated_profile_id := COALESCE(
-    NULLIF(NEW.raw_user_meta_data->>'profile_id', ''),
-    CASE WHEN safe_role = 'recruiter' THEN 'rec-' ELSE 'stu-' END || LEFT(REPLACE(NEW.id::TEXT, '-', ''), 8)
-  );
-
-  INSERT INTO public.profiles (id, role, profile_id, company_id, name, email)
-  VALUES (
-    NEW.id,
-    safe_role,
-    generated_profile_id,
-    NULLIF(NEW.raw_user_meta_data->>'company_id', ''),
-    COALESCE(NULLIF(NEW.raw_user_meta_data->>'name', ''), SPLIT_PART(NEW.email, '@', 1)),
-    LOWER(NEW.email)
-  )
-  ON CONFLICT (id) DO NOTHING;
-
-  RETURN NEW;
-END;
-$$;
-
+-- Do NOT auto-create public.profiles on auth.users insert so unregistered Google logins
+-- have no profile row and are blocked by the app's Login verification gate.
+-- Profiles are inserted explicitly by the client only during the Register flow.
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+DROP FUNCTION IF EXISTS public.handle_new_user();
 
 -- Role helper for RLS policies
 CREATE OR REPLACE FUNCTION public.current_user_role()
@@ -273,11 +235,16 @@ CREATE POLICY "Recruiters update own company jobs or admin" ON public.jobs
     OR (public.current_user_role() = 'recruiter' AND company_id = public.current_user_company_id())
   );
 
--- Profiles: users can view and update only their own non-role fields
+-- Profiles: users can create own profile during registration and view/update non-role fields
 DROP POLICY IF EXISTS "Users read own profile" ON public.profiles;
 CREATE POLICY "Users read own profile" ON public.profiles
   FOR SELECT TO authenticated
   USING (id = auth.uid() OR public.current_user_role() = 'admin');
+
+DROP POLICY IF EXISTS "Users insert own profile on signup" ON public.profiles;
+CREATE POLICY "Users insert own profile on signup" ON public.profiles
+  FOR INSERT TO authenticated
+  WITH CHECK (id = auth.uid() AND role IN ('student', 'recruiter'));
 
 DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
 CREATE POLICY "Users update own profile" ON public.profiles

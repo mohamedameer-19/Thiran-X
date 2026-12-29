@@ -24,9 +24,14 @@ import {
 } from './components/PublicPages';
 import {
   PROFILE_REMOVED_MESSAGE,
+  clearAuthIntent,
+  getPendingOtpEmail,
   getSavedSession,
+  isUserEmailConfirmed,
   restoreSupabaseSession,
   saveSession,
+  setAuthIntent,
+  setPendingOtpStorage,
   signInWithGoogle,
 } from './services/authService';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -271,11 +276,15 @@ export default function App() {
   const [postOppModalOpen, setPostOppModalOpen] = useState(false);
   const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
   const [authNoticeError, setAuthNoticeError] = useState('');
-  const [pendingOtpEmail, setPendingOtpEmail] = useState('');
+  const [pendingOtpEmail, setPendingOtpEmail] = useState(() => getPendingOtpEmail());
   const [authCheckCompleted, setAuthCheckCompleted] = useState(
     !Boolean(isSupabaseConfigured && supabase)
   );
   const lastDeletedNoticeAtRef = useRef(0);
+  const pageRef = useRef(page);
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
 
   const pushRouteUrl = (nextPage, jobId = selectedJobId, companyId = selectedCompanyId) => {
     if (typeof window === 'undefined') return;
@@ -427,6 +436,7 @@ export default function App() {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut().catch(() => {});
     }
+    clearAuthIntent();
     saveSession(null);
     setAuthUser(null);
     setSession(null);
@@ -502,7 +512,7 @@ export default function App() {
 
     const verifyAndHydrateAuth = async (fallbackUser = null) => {
       try {
-        const restored = await restoreSupabaseSession();
+        const restored = await restoreSupabaseSession({ isOAuthReturn });
         if (!active) return;
         if (restored) {
           const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: null }));
@@ -521,12 +531,20 @@ export default function App() {
         if (err?.code === 'PROFILE_DELETED') {
           await forceSignOutDeletedProfile(err.message);
         } else if (err?.code === 'EMAIL_NOT_CONFIRMED') {
+          const targetEmail = (err.email || fallbackUser?.email || getPendingOtpEmail() || '')
+            .trim()
+            .toLowerCase();
           saveSession(null);
           setSession(null);
           setAuthUser(null);
-          setPendingOtpEmail(err.email || '');
-          setPage('login');
-          pushRouteUrl('login');
+          if (targetEmail) {
+            setPendingOtpStorage(targetEmail);
+            setPendingOtpEmail(targetEmail);
+          }
+          // Keep user on /signup (or /login) so the 6-digit OTP box stays visible
+          const targetPage = pageRef.current === 'signup' ? 'signup' : 'login';
+          setPage(targetPage);
+          pushRouteUrl(targetPage);
         }
       } finally {
         if (active) setAuthCheckCompleted(true);
@@ -610,20 +628,21 @@ export default function App() {
   const navigate = (nextPage) => {
     if (PORTAL_PAGES.includes(nextPage)) {
       const emailUnverified =
-        isSupabaseConfigured &&
-        authUser &&
-        !authUser.email_confirmed_at &&
-        !authUser.confirmed_at &&
-        String(authUser.app_metadata?.provider || '').toLowerCase() !== 'google';
+        isSupabaseConfigured && authUser && !isUserEmailConfirmed(authUser);
       if (!session || emailUnverified) {
         if (emailUnverified) {
-          setPendingOtpEmail((authUser.email || '').toLowerCase());
+          const unverifiedEmail = (authUser.email || '').trim().toLowerCase();
+          if (unverifiedEmail) {
+            setPendingOtpStorage(unverifiedEmail);
+            setPendingOtpEmail(unverifiedEmail);
+          }
           notify('Please verify your email with the 6-digit OTP code before accessing your dashboard.');
         } else {
           notify('Please sign in to access your role portal.');
         }
-        setPage('login');
-        pushRouteUrl('login');
+        const targetPage = pageRef.current === 'signup' ? 'signup' : 'login';
+        setPage(targetPage);
+        pushRouteUrl(targetPage);
         window.scrollTo(0, 0);
         return;
       }
@@ -836,6 +855,7 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     try {
+      setAuthIntent('login', 'student');
       const res = await signInWithGoogle('student', { isSignup: false });
       if (res?.blockedInIframe && res?.url) {
         setGoogleOAuthModalUrl(res.url);
@@ -1448,10 +1468,7 @@ export default function App() {
 
   const isPortalEmailVerified =
     !isSupabaseConfigured ||
-    (authCheckCompleted &&
-      (!authUser ||
-        Boolean(authUser.email_confirmed_at || authUser.confirmed_at) ||
-        String(authUser.app_metadata?.provider || '').toLowerCase() === 'google'));
+    (authCheckCompleted && (!authUser || isUserEmailConfirmed(authUser)));
 
   // Dedicated Role Dashboards (Full-screen Sidebar PortalLayout)
   if (
