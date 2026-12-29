@@ -9,6 +9,8 @@ const OAUTH_PENDING_ROLE_KEY = 'thiranx_pending_oauth_role_v1';
 export const AUTH_INTENT_KEY = 'auth_intent';
 export const SELECTED_ROLE_KEY = 'selected_role';
 export const PENDING_OTP_EMAIL_KEY = 'pending_otp_email';
+export const PENDING_OTP_NAME_KEY = 'pending_otp_name';
+export const PENDING_OTP_ROLE_KEY = 'pending_otp_role';
 export const PENDING_OTP_META_KEY = 'pending_otp_meta';
 
 export const PROFILE_REMOVED_MESSAGE = 'Your account profile was removed or deactivated.';
@@ -302,7 +304,21 @@ export function getPendingOtpEmail() {
 export function getPendingOtpMeta() {
   try {
     const raw = localStorage.getItem(PENDING_OTP_META_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const parsed = raw ? JSON.parse(raw) : null;
+    const email = (localStorage.getItem(PENDING_OTP_EMAIL_KEY) || parsed?.email || '')
+      .trim()
+      .toLowerCase();
+    const fullName = (localStorage.getItem(PENDING_OTP_NAME_KEY) || parsed?.fullName || '').trim();
+    const storedRole = (localStorage.getItem(PENDING_OTP_ROLE_KEY) || parsed?.role || '')
+      .trim()
+      .toLowerCase();
+    if (!email && !parsed) return null;
+    return {
+      ...(parsed || {}),
+      email,
+      ...(fullName ? { fullName } : {}),
+      ...(storedRole === 'student' || storedRole === 'recruiter' ? { role: storedRole } : {}),
+    };
   } catch {
     return null;
   }
@@ -310,12 +326,29 @@ export function getPendingOtpMeta() {
 
 export function setPendingOtpStorage(email, meta = null) {
   const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanName = String(meta?.fullName || meta?.name || '').trim();
+  const cleanRole =
+    meta?.role === 'recruiter' || meta?.role === 'student' ? meta.role : '';
   try {
     if (cleanEmail) {
       localStorage.setItem(PENDING_OTP_EMAIL_KEY, cleanEmail);
     }
+    if (cleanName) {
+      localStorage.setItem(PENDING_OTP_NAME_KEY, cleanName);
+    }
+    if (cleanRole) {
+      localStorage.setItem(PENDING_OTP_ROLE_KEY, cleanRole);
+    }
     if (meta) {
-      localStorage.setItem(PENDING_OTP_META_KEY, JSON.stringify({ ...meta, email: cleanEmail }));
+      localStorage.setItem(
+        PENDING_OTP_META_KEY,
+        JSON.stringify({
+          ...meta,
+          email: cleanEmail,
+          ...(cleanName ? { fullName: cleanName } : {}),
+          ...(cleanRole ? { role: cleanRole } : {}),
+        })
+      );
     }
   } catch {
     // ignore storage errors
@@ -325,6 +358,8 @@ export function setPendingOtpStorage(email, meta = null) {
 export function clearPendingOtpStorage() {
   try {
     localStorage.removeItem(PENDING_OTP_EMAIL_KEY);
+    localStorage.removeItem(PENDING_OTP_NAME_KEY);
+    localStorage.removeItem(PENDING_OTP_ROLE_KEY);
     localStorage.removeItem(PENDING_OTP_META_KEY);
   } catch {
     // ignore storage errors
@@ -390,8 +425,6 @@ export async function upsertUserProfileAndRole({
   user,
   role,
   fullName,
-  profileId = null,
-  companyId = null,
 }) {
   if (!isSupabaseConfigured || !supabase || !user?.id) return null;
   const safeRole = sanitizeClientSignupRole(role);
@@ -401,120 +434,61 @@ export async function upsertUserProfileAndRole({
     String(fullName || meta.full_name || meta.name || '').trim() ||
     deriveNameFromEmail(cleanEmail);
 
-  const base = {
+  const profilePayload = {
     id: user.id,
     email: cleanEmail,
+    full_name: cleanName,
     role: safeRole,
   };
-  const optionalIds = {
-    ...(profileId ? { profile_id: profileId } : {}),
-    ...(companyId ? { company_id: companyId } : {}),
-  };
 
-  const attempts = [
-    { ...base, ...optionalIds, full_name: cleanName },
-    { ...base, full_name: cleanName },
-    { ...base, ...optionalIds, name: cleanName },
-    { ...base, name: cleanName },
-    { ...base },
-  ];
+  const { data, error } = await supabase
+    .from('profiles')
+    .upsert(profilePayload, { onConflict: 'id' })
+    .select('id, full_name, email, role')
+    .maybeSingle();
 
-  const isMissingColumnError = (err) => {
-    if (!err) return false;
-    const msg = err.message || '';
-    return (
-      err.code === 'PGRST204' ||
-      err.code === '42703' ||
-      /column .* does not exist/i.test(msg) ||
-      /could not find the ['"].+['"] column/i.test(msg) ||
-      /schema cache/i.test(msg)
-    );
-  };
-
-  let upserted = null;
-  let lastError = null;
-  for (const payload of attempts) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .upsert(payload, { onConflict: 'id' })
-      .select('*')
-      .maybeSingle();
-    if (!error) {
-      upserted = data || payload;
-      lastError = null;
-      break;
-    }
-    lastError = error;
-    if (!isMissingColumnError(error)) {
-      break;
-    }
+  if (error) {
+    throw new Error(error.message || 'Unable to save account profile and role.');
   }
 
-  if (lastError) {
-    throw new Error(lastError.message || 'Unable to save account profile and role.');
-  }
-
-  // Best-effort sync to optional user_roles table if present in the database
-  try {
-    await supabase
-      .from('user_roles')
-      .upsert({ user_id: user.id, role: safeRole }, { onConflict: 'user_id' });
-  } catch {
-    // Ignore if user_roles table does not exist or is restricted
-  }
-
-  return upserted;
+  return data || profilePayload;
 }
 
-// Best-effort creation of corresponding public.students or public.recruiters row on explicit registration
+// Upsert exact role row in public.students or public.recruiters keyed by user.id
 export async function upsertStudentOrRecruiterRow({
   user,
   role,
   fullName,
-  profileId = null,
-  companyId = null,
-  extra = null,
 }) {
   if (!isSupabaseConfigured || !supabase || !user?.id) return;
   const safeRole = sanitizeClientSignupRole(role);
   const cleanEmail = (user.email || '').trim().toLowerCase();
   const cleanName = String(fullName || '').trim() || deriveNameFromEmail(cleanEmail);
-  const resolvedProfileId =
-    profileId || `${safeRole === 'recruiter' ? 'rec' : 'stu'}-${user.id.slice(0, 8)}`;
 
-  try {
-    if (safeRole === 'student') {
-      await supabase.from('students').upsert(
-        {
-          student_id: resolvedProfileId,
-          name: cleanName,
-          email: cleanEmail,
-          degree: extra?.degree || 'B.Tech Computer Science',
-          cgpa: Number(extra?.cgpa) || 8.0,
-          batch: Number(extra?.batch) || 2026,
-          city: extra?.city || 'Bengaluru',
-          district: extra?.city || 'Bengaluru Urban',
-          preferred_work_mode: 'All',
-          skills: ['JavaScript', 'React.js', 'SQL', 'Git'],
-          status: 'Active',
-        },
-        { onConflict: 'student_id' }
-      );
-    } else if (safeRole === 'recruiter' && companyId) {
-      await supabase.from('recruiters').upsert(
-        {
-          recruiter_id: resolvedProfileId,
-          company_id: companyId,
-          name: cleanName,
-          email: cleanEmail,
-          title: 'Talent Acquisition Lead',
-          status: 'Active',
-        },
-        { onConflict: 'recruiter_id' }
-      );
+  if (safeRole === 'student') {
+    const { error } = await supabase.from('students').upsert(
+      {
+        student_id: user.id,
+        name: cleanName,
+        email: cleanEmail,
+      },
+      { onConflict: 'student_id' }
+    );
+    if (error) {
+      console.warn('Unable to upsert public.students row:', error.message);
     }
-  } catch {
-    // Ignore if optional students/recruiters tables or RLS policies differ in live DB
+  } else if (safeRole === 'recruiter') {
+    const { error } = await supabase.from('recruiters').upsert(
+      {
+        recruiter_id: user.id,
+        name: cleanName,
+        email: cleanEmail,
+      },
+      { onConflict: 'recruiter_id' }
+    );
+    if (error) {
+      console.warn('Unable to upsert public.recruiters row:', error.message);
+    }
   }
 }
 
@@ -524,7 +498,7 @@ export async function verifyProfileRowExists(user) {
   }
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select('id, full_name, email, role')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -572,7 +546,7 @@ export async function resolveSupabaseProfile(
 
   const { data: existingProfile, error: profileError } = await supabase
     .from('profiles')
-    .select('*')
+    .select('id, full_name, email, role')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -590,21 +564,15 @@ export async function resolveSupabaseProfile(
         getSelectedRole() || pendingIntent?.role || meta.role || 'student'
       );
       const cleanName = (meta.full_name || meta.name || '').trim() || deriveNameFromEmail(user.email);
-      const generatedProfileId =
-        meta.profile_id || `${selectedRole === 'recruiter' ? 'rec' : 'stu'}-${user.id.slice(0, 8)}`;
       profile = await upsertUserProfileAndRole({
         user,
         role: selectedRole,
         fullName: cleanName,
-        profileId: generatedProfileId,
-        companyId: meta.company_id || null,
       });
       await upsertStudentOrRecruiterRow({
         user,
         role: selectedRole,
         fullName: cleanName,
-        profileId: generatedProfileId,
-        companyId: meta.company_id || null,
       });
       clearPendingOAuthIntent();
       if (meta.signup_pending_profile === true) {
@@ -1237,46 +1205,41 @@ export async function verifyEmailOtpCode({
   }
 
   const cameFromLogin = Boolean(isLoginFlow || pendingProfile?.isLoginFlow);
+  const storedOtpMeta = getPendingOtpMeta();
   const allowCreate =
     !cameFromLogin &&
     (user.user_metadata?.signup_pending_profile === true ||
-      Boolean(pendingProfile?.isNewSignup));
+      Boolean(pendingProfile?.isNewSignup) ||
+      Boolean(storedOtpMeta?.isNewSignup) ||
+      getAuthIntent() === 'register');
 
   if (allowCreate) {
     const selectedRole = sanitizeClientSignupRole(
-      pendingProfile?.role || user.user_metadata?.role || expectedRole || 'student'
+      pendingProfile?.role ||
+        storedOtpMeta?.role ||
+        user.user_metadata?.role ||
+        expectedRole ||
+        'student'
     );
     const fullName =
       String(
         pendingProfile?.fullName ||
+          storedOtpMeta?.fullName ||
           user.user_metadata?.full_name ||
           user.user_metadata?.name ||
           ''
       ).trim() || deriveNameFromEmail(cleanEmail);
 
-    const { data: existingRow } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (!existingRow) {
-      await upsertUserProfileAndRole({
-        user,
-        role: selectedRole,
-        fullName,
-        profileId: pendingProfile?.profileId || user.user_metadata?.profile_id || null,
-        companyId: pendingProfile?.companyId || user.user_metadata?.company_id || null,
-      });
-      await upsertStudentOrRecruiterRow({
-        user,
-        role: selectedRole,
-        fullName,
-        profileId: pendingProfile?.profileId || user.user_metadata?.profile_id || null,
-        companyId: pendingProfile?.companyId || user.user_metadata?.company_id || null,
-        extra: pendingProfile?.extra || null,
-      });
-    }
+    await upsertUserProfileAndRole({
+      user,
+      role: selectedRole,
+      fullName,
+    });
+    await upsertStudentOrRecruiterRow({
+      user,
+      role: selectedRole,
+      fullName,
+    });
   }
 
   const profile = await resolveSupabaseProfile(user, {

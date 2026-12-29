@@ -709,7 +709,7 @@ export async function fetchCompaniesWithCountsFromSupabase() {
   if (error) {
     const fallback = await supabase
       .from('companies')
-      .select('id, name, linkedin_url, iso_certified, startuptn_registered, opportunities(id, title, opportunity_type, deadline)')
+      .select('id, name, verification_status, trust_score, opportunities(id, title, opportunity_type, deadline)')
       .order('name', { ascending: true });
     if (!fallback.error) {
       return { data: Array.isArray(fallback.data) ? fallback.data : [], error: null };
@@ -868,7 +868,7 @@ export async function fetchCandidateProfile(userId) {
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select('id, full_name, email, role')
     .eq('id', userId)
     .maybeSingle();
 
@@ -918,46 +918,15 @@ export async function updateProfileDisplayName(user, newName) {
     throw new Error('Full name must be at least 2 characters.');
   }
 
-  const isMissingColumnError = (err) => {
-    if (!err) return false;
-    const msg = err.message || '';
-    return (
-      err.code === 'PGRST204' ||
-      err.code === '42703' ||
-      /column .* does not exist/i.test(msg) ||
-      /could not find the ['"].+['"] column/i.test(msg) ||
-      /schema cache/i.test(msg)
-    );
-  };
+  const { data: updatedRow, error: profileErr } = await supabase
+    .from('profiles')
+    .update({ full_name: cleanName })
+    .eq('id', user.id)
+    .select('id, full_name, email, role')
+    .maybeSingle();
 
-  let updatedRow = null;
-  let lastErr = null;
-  const attempts = [
-    { full_name: cleanName },
-    { name: cleanName },
-  ];
-
-  for (const patch of attempts) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .update(patch)
-      .eq('id', user.id)
-      .select('*')
-      .maybeSingle();
-    if (!error) {
-      updatedRow = data;
-      lastErr = null;
-      break;
-    }
-    lastErr = error;
-    // Retry when a column doesn't exist in PostgreSQL or PostgREST schema cache
-    if (!isMissingColumnError(error)) {
-      break;
-    }
-  }
-
-  if (lastErr) {
-    throw new Error(`Profile update failed: ${lastErr.message || 'Unable to update your profile name.'}`);
+  if (profileErr) {
+    throw new Error(`Profile update failed: ${profileErr.message || 'Unable to update your profile name.'}`);
   }
   if (!updatedRow) {
     const err = new Error('Your account profile was removed or deactivated.');
@@ -968,7 +937,6 @@ export async function updateProfileDisplayName(user, newName) {
   const { data: authUpdateData, error: authUpdateErr } = await supabase.auth.updateUser({
     data: {
       full_name: cleanName,
-      name: cleanName,
     },
   });
   if (authUpdateErr) {
@@ -976,10 +944,10 @@ export async function updateProfileDisplayName(user, newName) {
   }
 
   return {
-    profile: normalizeLoadedProfile({ ...updatedRow, full_name: cleanName, name: cleanName }),
+    profile: normalizeLoadedProfile({ ...updatedRow, full_name: cleanName }),
     authUser: authUpdateData?.user || {
       ...user,
-      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName, name: cleanName },
+      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName },
     },
   };
 }
@@ -1009,56 +977,30 @@ export async function updateCandidateProfile(
     throw new Error('Full name must be at least 2 characters.');
   }
 
-  const basePatch = {
-    skills: cleanSkills,
-    resume_text: cleanResume,
-    preferred_domain: safeDomain,
-    preferred_work_mode: safeMode,
-  };
-
-  const isMissingColumnError = (err) => {
-    if (!err) return false;
-    const msg = err.message || '';
-    return (
-      err.code === 'PGRST204' ||
-      err.code === '42703' ||
-      /column .* does not exist/i.test(msg) ||
-      /could not find the ['"].+['"] column/i.test(msg) ||
-      /schema cache/i.test(msg)
-    );
-  };
-
-  const patchAttempts = cleanName
-    ? [
-        { ...basePatch, full_name: cleanName },
-        { ...basePatch, name: cleanName },
-      ]
-    : [basePatch];
-
   let updated = null;
-  let lastError = null;
-
-  for (const patch of patchAttempts) {
+  if (cleanName) {
     const { data, error } = await supabase
       .from('profiles')
-      .update(patch)
+      .update({ full_name: cleanName })
       .eq('id', user.id)
-      .select('*')
+      .select('id, full_name, email, role')
       .maybeSingle();
 
-    if (!error) {
-      updated = data;
-      lastError = null;
-      break;
+    if (error) {
+      throw new Error(`Profile update failed: ${error.message || 'Failed to update profile.'}`);
     }
-    lastError = error;
-    if (!isMissingColumnError(error)) {
-      break;
-    }
-  }
+    updated = data;
+  } else {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, role')
+      .eq('id', user.id)
+      .maybeSingle();
 
-  if (lastError) {
-    throw new Error(`Profile update failed: ${lastError.message || 'Failed to update profile.'}`);
+    if (error) {
+      throw new Error(`Profile lookup failed: ${error.message || 'Failed to load profile.'}`);
+    }
+    updated = data;
   }
 
   if (!updated) {
@@ -1067,12 +1009,46 @@ export async function updateCandidateProfile(
     throw err;
   }
 
+  const resolvedRole = String(updated.role || user.user_metadata?.role || 'student').toLowerCase();
+  const resolvedName = cleanName || updated.full_name || '';
+  const resolvedEmail = (updated.email || user.email || '').trim().toLowerCase();
+
+  // Sync student skills & name to public.students (best-effort)
+  if (resolvedRole === 'student') {
+    try {
+      await supabase.from('students').upsert(
+        {
+          student_id: user.id,
+          name: resolvedName,
+          email: resolvedEmail,
+          skills: cleanSkills,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'student_id' }
+      );
+    } catch {
+      // ignore if optional student row update is blocked by RLS
+    }
+  } else if (resolvedRole === 'recruiter' && cleanName) {
+    try {
+      await supabase.from('recruiters').upsert(
+        {
+          recruiter_id: user.id,
+          name: resolvedName,
+          email: resolvedEmail,
+        },
+        { onConflict: 'recruiter_id' }
+      );
+    } catch {
+      // ignore if optional recruiter row update is blocked by RLS
+    }
+  }
+
   let updatedAuthUser = user;
   if (cleanName) {
     const { data: authUpdateData, error: authUpdateErr } = await supabase.auth.updateUser({
       data: {
         full_name: cleanName,
-        name: cleanName,
       },
     });
     if (authUpdateErr) {
@@ -1080,14 +1056,19 @@ export async function updateCandidateProfile(
     }
     updatedAuthUser = authUpdateData?.user || {
       ...user,
-      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName, name: cleanName },
+      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName },
     };
   }
 
   return {
-    profile: normalizeLoadedProfile(
-      cleanName ? { ...updated, full_name: cleanName, name: cleanName } : updated
-    ),
+    profile: normalizeLoadedProfile({
+      ...updated,
+      full_name: resolvedName,
+      skills: cleanSkills,
+      resume_text: cleanResume,
+      preferred_domain: safeDomain,
+      preferred_work_mode: safeMode,
+    }),
     authUser: updatedAuthUser,
   };
 }
