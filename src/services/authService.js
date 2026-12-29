@@ -317,12 +317,24 @@ export async function upsertUserProfileAndRole({
   };
 
   const attempts = [
-    { ...base, ...optionalIds, full_name: cleanName, name: cleanName },
-    { ...base, full_name: cleanName, name: cleanName },
+    { ...base, ...optionalIds, full_name: cleanName },
     { ...base, full_name: cleanName },
+    { ...base, ...optionalIds, name: cleanName },
     { ...base, name: cleanName },
     { ...base },
   ];
+
+  const isMissingColumnError = (err) => {
+    if (!err) return false;
+    const msg = err.message || '';
+    return (
+      err.code === 'PGRST204' ||
+      err.code === '42703' ||
+      /column .* does not exist/i.test(msg) ||
+      /could not find the ['"].+['"] column/i.test(msg) ||
+      /schema cache/i.test(msg)
+    );
+  };
 
   let upserted = null;
   let lastError = null;
@@ -338,7 +350,7 @@ export async function upsertUserProfileAndRole({
       break;
     }
     lastError = error;
-    if (!/column .* does not exist/i.test(error.message || '')) {
+    if (!isMissingColumnError(error)) {
       break;
     }
   }

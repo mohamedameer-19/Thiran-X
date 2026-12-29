@@ -911,10 +911,21 @@ export async function updateProfileDisplayName(user, newName) {
     throw new Error('Full name must be at least 2 characters.');
   }
 
+  const isMissingColumnError = (err) => {
+    if (!err) return false;
+    const msg = err.message || '';
+    return (
+      err.code === 'PGRST204' ||
+      err.code === '42703' ||
+      /column .* does not exist/i.test(msg) ||
+      /could not find the ['"].+['"] column/i.test(msg) ||
+      /schema cache/i.test(msg)
+    );
+  };
+
   let updatedRow = null;
   let lastErr = null;
   const attempts = [
-    { full_name: cleanName, name: cleanName },
     { full_name: cleanName },
     { name: cleanName },
   ];
@@ -932,8 +943,8 @@ export async function updateProfileDisplayName(user, newName) {
       break;
     }
     lastErr = error;
-    // Retry only when a column doesn't exist in this schema
-    if (!/column .* does not exist/i.test(error.message || '')) {
+    // Retry when a column doesn't exist in PostgreSQL or PostgREST schema cache
+    if (!isMissingColumnError(error)) {
       break;
     }
   }
@@ -998,11 +1009,23 @@ export async function updateCandidateProfile(
     preferred_work_mode: safeMode,
   };
 
+  const isMissingColumnError = (err) => {
+    if (!err) return false;
+    const msg = err.message || '';
+    return (
+      err.code === 'PGRST204' ||
+      err.code === '42703' ||
+      /column .* does not exist/i.test(msg) ||
+      /could not find the ['"].+['"] column/i.test(msg) ||
+      /schema cache/i.test(msg)
+    );
+  };
+
   const patchAttempts = cleanName
     ? [
-        { ...basePatch, full_name: cleanName, name: cleanName },
         { ...basePatch, full_name: cleanName },
         { ...basePatch, name: cleanName },
+        basePatch,
       ]
     : [basePatch];
 
@@ -1023,7 +1046,7 @@ export async function updateCandidateProfile(
       break;
     }
     lastError = error;
-    if (!/column .* does not exist/i.test(error.message || '')) {
+    if (!isMissingColumnError(error)) {
       break;
     }
   }
