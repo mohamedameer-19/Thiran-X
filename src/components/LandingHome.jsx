@@ -368,7 +368,7 @@ export default function LandingHome({
                     type="text"
                     value={locationFilter}
                     onChange={(e) => setLocationFilter(e.target.value)}
-                    placeholder="New York, London"
+                    placeholder="Chennai, Bengaluru, Remote"
                     className="mt-0.5 w-full bg-transparent text-[11px] font-medium text-[#0F172A] placeholder-[#475569] focus:outline-none sm:text-[13px]"
                   />
                 </div>
@@ -759,6 +759,11 @@ export default function LandingHome({
         <div className="rounded-2xl border border-indigo-200/55 bg-white/10 p-4 text-xs text-[#334155]">
           <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
             Google APIs Compliance &amp; Data Use
+          </p>
+          <p className="mt-1.5 leading-relaxed">
+            Thiran X uses Google Sign-In strictly to authenticate your account (name, email, and
+            profile photo) for skill matching, application tracking, and verified opportunity
+            posting.
           </p>
           <p className="mt-1.5 leading-relaxed">
             Thiran X uses Google Sign-In strictly for secure user authentication and profile

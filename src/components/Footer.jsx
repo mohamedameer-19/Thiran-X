@@ -146,6 +146,11 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
             Google APIs Compliance &amp; Data Use
           </p>
           <p className="mt-1.5 leading-relaxed">
+            Thiran X uses Google Sign-In strictly to authenticate your account (name, email, and
+            profile photo) for skill matching, application tracking, and verified opportunity
+            posting.
+          </p>
+          <p className="mt-1.5 leading-relaxed">
             Thiran X uses Google Sign-In strictly for secure user authentication and profile
             identification. Thiran X complies with the Google APIs Terms of Service and Google API
             Services User Data Policy, and does not generate, process, or facilitate non-consensual
