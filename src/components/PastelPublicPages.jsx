@@ -701,6 +701,42 @@ export function PastelExploreInternshipsPage({
         </div>
       </section>
 
+      {/* POPULAR INTERNSHIP SKILLS STRIP */}
+      <section className="space-y-3 rounded-[28px] border border-white/50 bg-transparent p-5 shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[4px] sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-base font-extrabold text-[#0F172A]">
+            Explore by Popular Skills
+          </h3>
+          <span className="text-xs font-medium text-[#64748B]">Click a skill to filter opportunities</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {['React', 'Python', 'Figma', 'SQL', 'Machine Learning', 'JavaScript', 'UI/UX', 'Excel', 'Git', 'Data Analysis'].map((skill) => {
+            const active = query === skill;
+            return (
+              <button
+                key={skill}
+                type="button"
+                onClick={() => {
+                  if (active) {
+                    setQuery('');
+                  } else {
+                    setQuery(skill);
+                    setShowAll(true);
+                  }
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? 'bg-gradient-to-r from-[#7C3AED] via-[#5B3DF5] to-[#2563EB] text-white shadow-sm'
+                    : 'border border-white/55 bg-transparent text-[#334155] backdrop-blur-md hover:border-indigo-300 hover:bg-white/15 hover:text-indigo-700'
+                }`}
+              >
+                {skill}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* POPULAR INTERNSHIP OPPORTUNITIES GRID */}
       <section ref={listSectionRef} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -854,32 +890,6 @@ export function PastelExploreInternshipsPage({
           </div>
         </section>
       )}
-
-      {/* POPULAR INTERNSHIP SKILLS STRIP */}
-      <section className="space-y-3 rounded-[28px] border border-white/50 bg-transparent p-5 shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[4px] sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-base font-extrabold text-[#0F172A]">
-            Explore by Popular Skills
-          </h3>
-          <span className="text-xs font-medium text-[#64748B]">Click a skill to filter opportunities</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {['React', 'Python', 'Figma', 'SQL', 'Machine Learning', 'JavaScript', 'UI/UX', 'Excel', 'Git', 'Data Analysis'].map((skill) => (
-            <button
-              key={skill}
-              type="button"
-              onClick={() => {
-                setQuery(skill);
-                setShowAll(true);
-                listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="rounded-full border border-white/55 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-[#334155] backdrop-blur-md transition-all hover:border-indigo-300 hover:bg-white/15 hover:text-indigo-700"
-            >
-              {skill}
-            </button>
-          ))}
-        </div>
-      </section>
 
       {/* INTERNSHIP TRANSPARENCY HIGHLIGHTS */}
       <section className="space-y-4">
