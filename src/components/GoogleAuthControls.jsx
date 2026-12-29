@@ -40,22 +40,23 @@ export default function GoogleAuthControls({
               onNavigate?.(`${session.role}-portal`);
             }
           }}
-          className="btn-press inline-flex items-center gap-2 rounded-full border border-white/55 bg-transparent py-1 pr-3 pl-1 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:border-indigo-300/70 hover:bg-white/15"
+          title={`Open profile (${fullName})`}
+          className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-transparent py-0.5 pr-1.5 pl-0.5 text-[11px] font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:border-indigo-300/70 hover:bg-white/15"
         >
           {avatarUrl ? (
             <img
               src={avatarUrl}
               alt={fullName}
-              className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-white sm:h-7 sm:w-7"
+              className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-white sm:h-6 sm:w-6"
             />
           ) : (
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7C3AED] to-[#2563EB] text-[10px] font-bold text-white sm:h-7 sm:w-7">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7C3AED] to-[#2563EB] text-[10px] font-bold text-white sm:h-6 sm:w-6">
               {fullName.slice(0, 1).toUpperCase()}
             </span>
           )}
-          <span className="hidden max-w-[120px] truncate sm:inline">{fullName}</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-bold text-[#4F46E5]">
-            <User className="h-3 w-3" />
+          <span className="hidden max-w-[84px] truncate text-[11px] sm:inline">{fullName}</span>
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-bold text-[#4F46E5]">
+            <User className="h-2.5 w-2.5" />
             Profile
           </span>
         </button>
