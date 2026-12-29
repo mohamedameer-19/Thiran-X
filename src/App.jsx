@@ -545,6 +545,13 @@ export default function App() {
           const targetPage = pageRef.current === 'signup' ? 'signup' : 'login';
           setPage(targetPage);
           pushRouteUrl(targetPage);
+        } else {
+          // Never swallow OAuth/profile setup errors silently — show them clearly on /login
+          const msg = err?.message || 'Unable to complete sign-in. Please try again.';
+          setAuthNoticeError(msg);
+          notify(msg);
+          setPage('login');
+          pushRouteUrl('login');
         }
       } finally {
         if (active) setAuthCheckCompleted(true);
@@ -763,6 +770,18 @@ export default function App() {
     setAuthNoticeError('');
     setSession(nextSession);
     saveSession(nextSession);
+    setAuthCheckCompleted(true);
+    if (isSupabaseConfigured && supabase && nextSession?.auth_provider === 'supabase') {
+      supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (data?.user) {
+            setAuthUser(data.user);
+            loadProtectedUserData(data.user.id);
+          }
+        })
+        .catch(() => {});
+    }
 
     if (nextSession.role === 'student') {
       const exists = students.some(

@@ -625,9 +625,11 @@ export async function resolveSupabaseProfile(
 }
 
 let inFlightRestorePromise = null;
+let isCompletingOtpVerification = false;
 
 export async function restoreSupabaseSession({ isOAuthReturn = false } = {}) {
   if (!isSupabaseConfigured || !supabase) return null;
+  if (isCompletingOtpVerification) return null;
   if (inFlightRestorePromise) return inFlightRestorePromise;
 
   inFlightRestorePromise = (async () => {
@@ -1178,84 +1180,89 @@ export async function verifyEmailOtpCode({
   const primaryType = otpMethod === 'email' ? 'email' : 'signup';
   const secondaryType = primaryType === 'signup' ? 'email' : 'signup';
 
-  let verifyResult = await supabase.auth.verifyOtp({
-    email: cleanEmail,
-    token: cleanCode,
-    type: primaryType,
-  });
-
-  if (verifyResult.error || !verifyResult.data?.user) {
-    const fallbackResult = await supabase.auth.verifyOtp({
+  isCompletingOtpVerification = true;
+  try {
+    let verifyResult = await supabase.auth.verifyOtp({
       email: cleanEmail,
       token: cleanCode,
-      type: secondaryType,
+      type: primaryType,
     });
-    if (!fallbackResult.error && fallbackResult.data?.user) {
-      verifyResult = fallbackResult;
+
+    if (verifyResult.error || !verifyResult.data?.user) {
+      const fallbackResult = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanCode,
+        type: secondaryType,
+      });
+      if (!fallbackResult.error && fallbackResult.data?.user) {
+        verifyResult = fallbackResult;
+      }
     }
-  }
 
-  if (verifyResult.error) {
-    throw new Error(verifyResult.error.message || 'Invalid or expired 6-digit OTP code.');
-  }
+    if (verifyResult.error) {
+      throw new Error(verifyResult.error.message || 'Invalid or expired 6-digit OTP code.');
+    }
 
-  const user = verifyResult.data?.user;
-  if (!user) {
-    throw new Error('Verification succeeded, but please sign in to continue.');
-  }
+    const user = verifyResult.data?.user;
+    if (!user) {
+      throw new Error('Verification succeeded, but please sign in to continue.');
+    }
 
-  const cameFromLogin = Boolean(isLoginFlow || pendingProfile?.isLoginFlow);
-  const storedOtpMeta = getPendingOtpMeta();
-  const allowCreate =
-    !cameFromLogin &&
-    (user.user_metadata?.signup_pending_profile === true ||
-      Boolean(pendingProfile?.isNewSignup) ||
-      Boolean(storedOtpMeta?.isNewSignup) ||
-      getAuthIntent() === 'register');
+    const cameFromLogin = Boolean(isLoginFlow || pendingProfile?.isLoginFlow);
+    const storedOtpMeta = getPendingOtpMeta();
+    const allowCreate =
+      !cameFromLogin &&
+      (user.user_metadata?.signup_pending_profile === true ||
+        Boolean(pendingProfile?.isNewSignup) ||
+        Boolean(storedOtpMeta?.isNewSignup) ||
+        getAuthIntent() === 'register');
 
-  if (allowCreate) {
-    const selectedRole = sanitizeClientSignupRole(
-      pendingProfile?.role ||
-        storedOtpMeta?.role ||
-        user.user_metadata?.role ||
-        expectedRole ||
-        'student'
-    );
-    const fullName =
-      String(
-        pendingProfile?.fullName ||
-          storedOtpMeta?.fullName ||
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          ''
-      ).trim() || deriveNameFromEmail(cleanEmail);
+    if (allowCreate) {
+      const selectedRole = sanitizeClientSignupRole(
+        pendingProfile?.role ||
+          storedOtpMeta?.role ||
+          user.user_metadata?.role ||
+          expectedRole ||
+          'student'
+      );
+      const fullName =
+        String(
+          pendingProfile?.fullName ||
+            storedOtpMeta?.fullName ||
+            user.user_metadata?.full_name ||
+            user.user_metadata?.name ||
+            ''
+        ).trim() || deriveNameFromEmail(cleanEmail);
 
-    await upsertUserProfileAndRole({
-      user,
-      role: selectedRole,
-      fullName,
+      await upsertUserProfileAndRole({
+        user,
+        role: selectedRole,
+        fullName,
+      });
+      await upsertStudentOrRecruiterRow({
+        user,
+        role: selectedRole,
+        fullName,
+      });
+    }
+
+    const profile = await resolveSupabaseProfile(user, {
+      allowCreateFromSignup: allowCreate,
+      isLoginFlow: cameFromLogin,
     });
-    await upsertStudentOrRecruiterRow({
-      user,
-      role: selectedRole,
-      fullName,
-    });
-  }
 
-  const profile = await resolveSupabaseProfile(user, {
-    allowCreateFromSignup: allowCreate,
-    isLoginFlow: cameFromLogin,
-  });
-
-  if (!pendingProfile?.isExistingAccount && expectedRole && profile.role !== expectedRole) {
-    await supabase.auth.signOut().catch(() => {});
-    throw new Error(`This account belongs to the ${profile.role} portal.`);
+    if (!pendingProfile?.isExistingAccount && expectedRole && profile.role !== expectedRole) {
+      await supabase.auth.signOut().catch(() => {});
+      throw new Error(`This account belongs to the ${profile.role} portal.`);
+    }
+    clearPendingOtpStorage();
+    clearAuthIntent();
+    const session = { ...profile, aal: 'aal1' };
+    saveSession(session);
+    return session;
+  } finally {
+    isCompletingOtpVerification = false;
   }
-  clearPendingOtpStorage();
-  clearAuthIntent();
-  const session = { ...profile, aal: 'aal1' };
-  saveSession(session);
-  return session;
 }
 
 export async function logoutSession() {

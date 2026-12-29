@@ -4,6 +4,7 @@ import { getAvatarFromUser, getDisplayNameFromUser } from '../services/thiranSup
 
 export default function GoogleAuthControls({
   authUser,
+  session = null,
   profile = null,
   onNavigate,
   onOpenProfile,
@@ -11,9 +12,13 @@ export default function GoogleAuthControls({
   onSignOut,
   compact = false,
 }) {
-  if (authUser) {
+  if (authUser || session) {
     const avatarUrl = getAvatarFromUser(authUser);
-    const fullName = getDisplayNameFromUser(authUser, profile);
+    const fullName = (
+      getDisplayNameFromUser(authUser, profile) ||
+      session?.name ||
+      'Account'
+    ).trim();
     return (
       <div className="flex flex-wrap items-center gap-2">
         {onPostOpportunity && (
@@ -28,7 +33,13 @@ export default function GoogleAuthControls({
         )}
         <button
           type="button"
-          onClick={onOpenProfile}
+          onClick={() => {
+            if (authUser && onOpenProfile) {
+              onOpenProfile();
+            } else if (session?.role) {
+              onNavigate?.(`${session.role}-portal`);
+            }
+          }}
           className="btn-press inline-flex items-center gap-2 rounded-full border border-white/55 bg-transparent py-1 pr-3 pl-1 text-xs font-semibold text-[#0F172A] backdrop-blur-sm transition-colors hover:border-indigo-300/70 hover:bg-white/15"
         >
           {avatarUrl ? (

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   LayoutDashboard,
-  LogOut,
   Menu,
   Search,
   X,
@@ -128,6 +127,7 @@ export default function Navbar({
             <div className="hidden items-center gap-2 sm:flex">
               <GoogleAuthControls
                 authUser={authUser}
+                session={session}
                 profile={profile}
                 onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
@@ -136,23 +136,16 @@ export default function Navbar({
               />
             </div>
 
-            {session && !authUser && (
-              <div className="hidden items-center gap-2 lg:flex">
+            {session && (
+              <div className="hidden items-center lg:flex">
                 <button
                   type="button"
                   onClick={goDashboard}
-                  className="btn-press inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_22px_-6px_rgba(79,70,229,0.5)]"
+                  title="Open your portal dashboard"
+                  className="btn-press inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#4F46E5] backdrop-blur-sm transition-colors hover:bg-white"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span className="capitalize">{session.role} Portal</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  title="Logout"
-                  className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/55 bg-transparent text-slate-700 backdrop-blur-sm transition-colors hover:border-red-300 hover:bg-white/15 hover:text-red-500"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
@@ -217,6 +210,7 @@ export default function Navbar({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
               <GoogleAuthControls
                 authUser={authUser}
+                session={session}
                 profile={profile}
                 onNavigate={(target) => {
                   onNavigate(target);
