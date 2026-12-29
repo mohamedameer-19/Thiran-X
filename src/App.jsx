@@ -1270,62 +1270,7 @@ export default function App() {
     companies.find((c) => c.company_id === selectedCompanyId) || companies[0];
   const selectedJob = jobs.find((j) => j.job_id === selectedJobId) || jobs[0];
 
-  // Exact full-screen pastel reference homepage on '/' (keeps all other pages intact)
-  if (page === 'home') {
-    return (
-      <>
-        {imageWarmupNode}
-        {showIntro && (
-          <WelcomeSplash
-            key="welcome-splash"
-            onSelectTarget={(target) => {
-              if (target && target !== page) navigate(target);
-            }}
-            onEnter={() => {
-              setShowIntro(false);
-            }}
-          />
-        )}
-        <div key="home" className={animatePage ? 'page-transition min-h-screen bg-transparent text-[#0F172A]' : 'min-h-screen bg-transparent text-[#0F172A]'}>
-          <PageErrorBoundary resetKey={page} onRecover={() => navigate('home')}>
-            <HomePage
-              student={activeStudent}
-              session={session}
-              onLogout={handleLogout}
-              companies={companies}
-              categories={categories}
-              jobs={jobs}
-              applications={applications}
-              savedIds={savedIds}
-              onToggleSave={handleToggleSave}
-              onNavigate={navigate}
-              onOpenOpportunity={handleOpenOpportunity}
-              onOpenCompany={handleOpenCompany}
-              onLaunchSearch={handleLaunchSearch}
-              onApply={handleApply}
-              authUser={authUser}
-              onGoogleSignIn={handleGoogleSignIn}
-              onOpenProfile={() => handleOpenProfile('profile')}
-              onPostOpportunity={handleOpenPostOpportunity}
-              onSignOut={handleLogout}
-              liveOpportunities={liveOpportunities}
-              liveOpportunitiesLoading={liveOpportunitiesLoading}
-              liveOpportunitiesError={liveOpportunitiesError}
-              onRefreshOpportunities={loadLiveOpportunities}
-              candidateProfile={candidateProfile}
-              userApplications={userApplications}
-              applyingOpportunityId={applyingOpportunityId}
-              onApplyOpportunity={handleApplyOpportunity}
-            />
-          </PageErrorBoundary>
-          {globalModalsNode}
-          {toastNode}
-        </div>
-      </>
-    );
-  }
-
-  // Public Website Shell (Consistent Header + Content; Footer only on About Us)
+  // Public Website Shell (Consistent Atmosphere + Header + Transitions across Home, Jobs, Internships, Companies & more)
   return (
     <>
       {imageWarmupNode}
@@ -1359,7 +1304,7 @@ export default function App() {
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-4 sm:px-6 lg:px-10">
         <div key={`${page}-${selectedJobId || ''}-${selectedCompanyId || ''}`} className={animatePage ? 'page-transition' : ''}>
         <PageErrorBoundary resetKey={page} onRecover={() => navigate('home')}>
-        {session && (
+        {session && page !== 'home' && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-2.5 text-xs">
             <div className="flex items-center gap-2 text-[var(--text-secondary)]">
               <Info className="h-3.5 w-3.5 text-[var(--accent-text)]" />
@@ -1377,8 +1322,52 @@ export default function App() {
           </div>
         )}
 
+        {page === 'home' && (
+          <HomePage
+            student={activeStudent}
+            session={session}
+            onLogout={handleLogout}
+            companies={companies}
+            categories={categories}
+            jobs={jobs}
+            applications={applications}
+            savedIds={savedIds}
+            onToggleSave={handleToggleSave}
+            onNavigate={navigate}
+            onOpenOpportunity={handleOpenOpportunity}
+            onOpenCompany={handleOpenCompany}
+            onLaunchSearch={handleLaunchSearch}
+            onApply={handleApply}
+            authUser={authUser}
+            onGoogleSignIn={handleGoogleSignIn}
+            onOpenProfile={() => handleOpenProfile('profile')}
+            onPostOpportunity={handleOpenPostOpportunity}
+            onSignOut={handleLogout}
+            liveOpportunities={liveOpportunities}
+            liveOpportunitiesLoading={liveOpportunitiesLoading}
+            liveOpportunitiesError={liveOpportunitiesError}
+            onRefreshOpportunities={loadLiveOpportunities}
+            candidateProfile={candidateProfile}
+            userApplications={userApplications}
+            applyingOpportunityId={applyingOpportunityId}
+            onApplyOpportunity={handleApplyOpportunity}
+          />
+        )}
+
         {page === 'jobs' && (
-          <div className="space-y-10 pb-8">
+          <div className="space-y-6 pb-12">
+            <ExploreJobsPage
+              student={activeStudent}
+              companies={companies}
+              categories={categories}
+              jobs={jobs}
+              applications={applications}
+              savedIds={savedIds}
+              initialFilters={publicSearchFilters}
+              onToggleSave={handleToggleSave}
+              onOpenOpportunity={handleOpenOpportunity}
+              onApply={handleApply}
+            />
             <VerifiedOpportunitiesFeed
               opportunities={liveOpportunities}
               loading={liveOpportunitiesLoading}
@@ -1394,7 +1383,12 @@ export default function App() {
               defaultTypeFilter="Job"
               heading="Verified Jobs"
             />
-            <ExploreJobsPage
+          </div>
+        )}
+
+        {page === 'internships' && (
+          <div className="space-y-6 pb-12">
+            <ExploreInternshipsPage
               student={activeStudent}
               companies={companies}
               categories={categories}
@@ -1406,11 +1400,6 @@ export default function App() {
               onOpenOpportunity={handleOpenOpportunity}
               onApply={handleApply}
             />
-          </div>
-        )}
-
-        {page === 'internships' && (
-          <div className="space-y-10 pb-8">
             <VerifiedOpportunitiesFeed
               opportunities={liveOpportunities}
               loading={liveOpportunitiesLoading}
@@ -1425,18 +1414,6 @@ export default function App() {
               onPromptGoogleSignIn={() => navigate('login')}
               defaultTypeFilter="Internship"
               heading="Verified Internships"
-            />
-            <ExploreInternshipsPage
-              student={activeStudent}
-              companies={companies}
-              categories={categories}
-              jobs={jobs}
-              applications={applications}
-              savedIds={savedIds}
-              initialFilters={publicSearchFilters}
-              onToggleSave={handleToggleSave}
-              onOpenOpportunity={handleOpenOpportunity}
-              onApply={handleApply}
             />
           </div>
         )}
