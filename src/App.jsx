@@ -80,6 +80,8 @@ const PAGE_TO_PATH = {
   login: '/login',
   signup: '/signup',
   'forgot-password': '/forgot-password',
+  'auth-callback': '/auth/callback',
+  profile: '/profile',
   'student-portal': '/student',
   'recruiter-portal': '/recruiter',
   'admin-portal': '/admin',
@@ -111,6 +113,8 @@ function parseRouteFromPathname(pathname, jobsList, companiesList) {
     const match = companiesList.find((c) => c.company_id === id);
     return { page: 'company-profile', companyId: match?.company_id || id };
   }
+  if (clean === '/auth/callback') return { page: 'auth-callback' };
+  if (clean === '/profile') return { page: 'profile' };
   if (clean === '/student-portal' || clean === '/student') return { page: 'student-portal' };
   if (clean === '/recruiter-portal' || clean === '/recruiter') return { page: 'recruiter-portal' };
   if (clean === '/admin-portal' || clean === '/admin') return { page: 'admin-portal' };
@@ -487,7 +491,8 @@ export default function App() {
     let active = true;
     const isOAuthReturn =
       typeof window !== 'undefined' &&
-      (window.location.search.includes('code=') ||
+      (window.location.pathname.startsWith('/auth/callback') ||
+        window.location.search.includes('code=') ||
         window.location.hash.includes('access_token='));
 
     let handledOAuthRedirect = false;
@@ -505,7 +510,10 @@ export default function App() {
       });
       if (isOAuthReturn && !handledOAuthRedirect) {
         handledOAuthRedirect = true;
-        window.history.replaceState({ page: 'home' }, '', window.location.pathname === '/' ? '/' : window.location.pathname);
+        const targetPortal = `${restored.role}-portal`;
+        const nextPath = PAGE_TO_PATH[targetPortal] || '/';
+        window.history.replaceState({ page: targetPortal }, '', nextPath);
+        setPage(targetPortal);
         notify(`Welcome, ${restored.name}! Signed in with Google.`);
       }
     };
@@ -574,6 +582,19 @@ export default function App() {
           } else {
             setAuthUser(null);
             setAuthCheckCompleted(true);
+            if (typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback')) {
+              const params = new URLSearchParams(window.location.search);
+              const errMsg = params.get('error_description') || params.get('error');
+              const hasCode = params.has('code') || window.location.hash.includes('access_token=');
+              if (errMsg || !hasCode) {
+                if (errMsg) {
+                  setAuthNoticeError(errMsg);
+                  notify(errMsg);
+                }
+                setPage('login');
+                pushRouteUrl('login');
+              }
+            }
           }
         })
         .catch(() => {
@@ -1799,6 +1820,64 @@ export default function App() {
             initialOtpEmail={pendingOtpEmail}
             onClearInitialOtpEmail={() => setPendingOtpEmail('')}
           />
+        )}
+
+        {page === 'auth-callback' && (
+          <div className="mx-auto my-12 max-w-md rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-8 text-center">
+            <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-indigo-100 border-t-[#4F46E5]" />
+            <h1 className="mt-4 font-display text-lg font-bold text-[var(--text-main)]">
+              Completing Sign-In...
+            </h1>
+            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+              Verifying your account profile securely.
+            </p>
+          </div>
+        )}
+
+        {page === 'profile' && !authUser && !session && (
+          <div className="mx-auto my-8 max-w-lg rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-8 text-center">
+            <Lock className="mx-auto h-10 w-10 text-[var(--accent-text)]" />
+            <h1 className="mt-3 font-display text-xl font-bold">Please sign in</h1>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Sign in to view and edit your profile.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('login')}
+              className="btn-accent mt-5 rounded-xl px-5 py-2.5 text-xs font-bold"
+            >
+              Go to Login
+            </button>
+          </div>
+        )}
+
+        {page === 'profile' && (authUser || session) && (
+          <div className="mx-auto my-8 max-w-lg rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-8 text-center">
+            <h1 className="font-display text-xl font-bold text-[var(--text-main)]">
+              {authoritativeDisplayName || session?.name || 'Your Profile'}
+            </h1>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              {authUser?.email || session?.email || ''}
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleOpenProfile('profile')}
+                className="btn-accent rounded-xl px-5 py-2.5 text-xs font-bold"
+              >
+                Edit Profile &amp; Skills
+              </button>
+              {session?.role && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`${session.role}-portal`)}
+                  className="btn-secondary rounded-xl px-5 py-2.5 text-xs font-bold"
+                >
+                  Open Dashboard
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {PORTAL_PAGES.includes(page) && !session && (

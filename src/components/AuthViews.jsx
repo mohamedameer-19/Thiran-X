@@ -65,7 +65,7 @@ const ROLE_OPTIONS = [
 
 export default function AuthViews({
   mode, // 'login' | 'signup' | 'forgot-password'
-  companies,
+  companies = [],
   onNavigate,
   onAuthSuccess,
   onNotify,
@@ -87,7 +87,7 @@ export default function AuthViews({
   const [cgpa, setCgpa] = useState('8.2');
   const [batch, setBatch] = useState('2026');
   const [city, setCity] = useState('Bengaluru');
-  const [companyId, setCompanyId] = useState(companies[0]?.company_id || 'comp-1');
+  const [companyId, setCompanyId] = useState(companies?.[0]?.company_id || 'comp-1');
   const [registerNewCompany, setRegisterNewCompany] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyDomain, setNewCompanyDomain] = useState('');
@@ -1135,7 +1135,7 @@ export default function AuthViews({
                       onChange={(e) => setCompanyId(e.target.value)}
                       className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                     >
-                      {companies
+                      {(companies || [])
                         .filter((c) => c.verified_status !== 'flagged')
                         .map((c) => (
                           <option key={c.company_id} value={c.company_id}>

@@ -298,19 +298,30 @@ export function StudentApplicationTracker({
 
 const SUGGESTED_SKILLS = ['Vector DBs', 'PostgreSQL', 'Docker', 'Next.js', 'Kubernetes', 'Figma', 'Cloud Security', 'Tailwind CSS'];
 
-export function StudentProfileLab({ student, onUpdateStudent, jobs, companies, onNotify }) {
+export function StudentProfileLab({ student, onUpdateStudent, jobs = [], companies = [], onNotify }) {
   const [newSkill, setNewSkill] = useState('');
   const [targetJobId, setTargetJobId] = useState(jobs[0]?.job_id || '');
   const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState(student.name || '');
+  const [nameDraft, setNameDraft] = useState(student?.name || '');
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState('');
 
   useEffect(() => {
     if (!editingName) {
-      setNameDraft(student.name || '');
+      setNameDraft(student?.name || '');
     }
-  }, [student.name, editingName]);
+  }, [student?.name, editingName]);
+
+  if (!student) {
+    return (
+      <div className="mx-auto my-8 max-w-lg rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-8 text-center">
+        <h2 className="font-display text-xl font-bold text-[var(--text-main)]">Please sign in</h2>
+        <p className="mt-2 text-xs text-[var(--text-secondary)]">
+          Sign in to view and edit your student profile, name, and skills.
+        </p>
+      </div>
+    );
+  }
 
   const handleSaveName = async () => {
     const clean = nameDraft.trim();

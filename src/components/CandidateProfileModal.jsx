@@ -127,7 +127,39 @@ export default function CandidateProfileModal({
     }));
   }, [activeOpportunities, skills]);
 
-  if (!open || !authUser) return null;
+  if (!open) return null;
+
+  if (!authUser) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sign in required"
+        onClick={onClose}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-sm rounded-3xl border border-white/70 bg-white/95 p-6 text-center shadow-2xl"
+        >
+          <User className="mx-auto h-10 w-10 text-[#4F46E5]" />
+          <h2 className="mt-3 font-display text-lg font-extrabold text-[#0F172A]">
+            Please sign in
+          </h2>
+          <p className="mt-1.5 text-xs text-[#475569]">
+            Sign in to view and edit your profile, skills, and saved applications.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#4F46E5] to-[#0EA5E9] px-5 py-2 text-xs font-semibold text-white shadow"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const avatarUrl = getAvatarFromUser(authUser);
   const displayName = getDisplayNameFromUser(authUser, profile);

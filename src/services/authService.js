@@ -248,7 +248,24 @@ function sanitizeTotpCode(code) {
   return String(code || '').replace(/\D/g, '').slice(0, 6);
 }
 
+export function getOAuthUrlParams() {
+  if (typeof window === 'undefined') return { intent: null, role: null };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawIntent = (params.get('intent') || '').trim().toLowerCase();
+    const rawRole = (params.get('role') || '').trim().toLowerCase();
+    return {
+      intent: rawIntent === 'register' || rawIntent === 'login' ? rawIntent : null,
+      role: rawRole === 'recruiter' || rawRole === 'student' ? rawRole : null,
+    };
+  } catch {
+    return { intent: null, role: null };
+  }
+}
+
 export function getAuthIntent() {
+  const urlIntent = getOAuthUrlParams().intent;
+  if (urlIntent) return urlIntent;
   try {
     const val = localStorage.getItem(AUTH_INTENT_KEY);
     if (val === 'register' || val === 'login') return val;
@@ -259,6 +276,8 @@ export function getAuthIntent() {
 }
 
 export function getSelectedRole() {
+  const urlRole = getOAuthUrlParams().role;
+  if (urlRole) return urlRole;
   try {
     const val = localStorage.getItem(SELECTED_ROLE_KEY);
     if (val === 'recruiter' || val === 'student') return val;
@@ -439,19 +458,32 @@ export async function upsertUserProfileAndRole({
     email: cleanEmail,
     full_name: cleanName,
     role: safeRole,
+    updated_at: new Date().toISOString(),
   };
 
-  const { data, error } = await supabase
+  let result = await supabase
     .from('profiles')
     .upsert(profilePayload, { onConflict: 'id' })
     .select('id, full_name, email, role')
     .maybeSingle();
 
-  if (error) {
-    throw new Error(error.message || 'Unable to save account profile and role.');
+  if (
+    result.error &&
+    (result.error.code === 'PGRST204' || /updated_at/i.test(result.error.message || ''))
+  ) {
+    const { updated_at: _omit, ...minimalPayload } = profilePayload;
+    result = await supabase
+      .from('profiles')
+      .upsert(minimalPayload, { onConflict: 'id' })
+      .select('id, full_name, email, role')
+      .maybeSingle();
   }
 
-  return data || profilePayload;
+  if (result.error) {
+    throw new Error(result.error.message || 'Unable to save account profile and role.');
+  }
+
+  return result.data || profilePayload;
 }
 
 // Upsert exact role row in public.students or public.recruiters keyed by user.id
@@ -667,7 +699,11 @@ export async function signInWithGoogle(preferredRole = 'student', { isSignup = f
   setPendingOAuthIntent({ role: safeRole, isSignup });
 
   const redirectTo =
-    typeof window !== 'undefined' ? window.location.origin : undefined;
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/auth/callback?intent=${isSignup ? 'register' : 'login'}${
+          isSignup ? `&role=${safeRole}` : ''
+        }`
+      : undefined;
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

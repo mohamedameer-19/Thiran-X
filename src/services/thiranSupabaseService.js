@@ -918,12 +918,26 @@ export async function updateProfileDisplayName(user, newName) {
     throw new Error('Full name must be at least 2 characters.');
   }
 
-  const { data: updatedRow, error: profileErr } = await supabase
+  let updateResult = await supabase
     .from('profiles')
-    .update({ full_name: cleanName })
+    .update({ full_name: cleanName, updated_at: new Date().toISOString() })
     .eq('id', user.id)
     .select('id, full_name, email, role')
     .maybeSingle();
+
+  if (
+    updateResult.error &&
+    (updateResult.error.code === 'PGRST204' || /updated_at/i.test(updateResult.error.message || ''))
+  ) {
+    updateResult = await supabase
+      .from('profiles')
+      .update({ full_name: cleanName })
+      .eq('id', user.id)
+      .select('id, full_name, email, role')
+      .maybeSingle();
+  }
+
+  const { data: updatedRow, error: profileErr } = updateResult;
 
   if (profileErr) {
     throw new Error(`Profile update failed: ${profileErr.message || 'Unable to update your profile name.'}`);
@@ -979,17 +993,29 @@ export async function updateCandidateProfile(
 
   let updated = null;
   if (cleanName) {
-    const { data, error } = await supabase
+    let updateResult = await supabase
       .from('profiles')
-      .update({ full_name: cleanName })
+      .update({ full_name: cleanName, updated_at: new Date().toISOString() })
       .eq('id', user.id)
       .select('id, full_name, email, role')
       .maybeSingle();
 
-    if (error) {
-      throw new Error(`Profile update failed: ${error.message || 'Failed to update profile.'}`);
+    if (
+      updateResult.error &&
+      (updateResult.error.code === 'PGRST204' || /updated_at/i.test(updateResult.error.message || ''))
+    ) {
+      updateResult = await supabase
+        .from('profiles')
+        .update({ full_name: cleanName })
+        .eq('id', user.id)
+        .select('id, full_name, email, role')
+        .maybeSingle();
     }
-    updated = data;
+
+    if (updateResult.error) {
+      throw new Error(`Profile update failed: ${updateResult.error.message || 'Failed to update profile.'}`);
+    }
+    updated = updateResult.data;
   } else {
     const { data, error } = await supabase
       .from('profiles')
