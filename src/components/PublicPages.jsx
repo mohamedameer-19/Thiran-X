@@ -83,7 +83,7 @@ function useEnriched(jobs, companies, applications, student) {
       .filter((j) => !j.is_archived)
       .map((job) => ({
         ...job,
-        company: companyMap[job.company_id],
+        company: companyMap[job.company_id] || job.company_ui || null,
         evaluation: student ? evaluateJobMatch(student, job) : null,
         expired: isJobExpired(job.expiry_date),
         daysLeft: getDaysUntilExpiry(job.expiry_date),
@@ -342,18 +342,30 @@ export function CompanyProfilePage({
                   {company.name}
                 </h1>
                 <CompanyVerificationBadge status={company.verified_status} />
+                {company.iso_certified && (
+                  <span className="status-emerald rounded-md px-2 py-0.5 text-[10px] font-bold">
+                    ISO Certified
+                  </span>
+                )}
+                {company.startuptn_registered && (
+                  <span className="status-sky rounded-md px-2 py-0.5 text-[10px] font-bold">
+                    StartupTN
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                {company.industry} · {company.headquarters} · {company.company_size || 'Growth Stage'}
+                {company.industry} · {company.headquarters} · {company.company_size || 'Verified Employer'}
               </p>
-              <a
-                href={company.website}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline"
-              >
-                <Globe className="h-3.5 w-3.5" /> {company.domain}
-              </a>
+              {(company.linkedin_url || company.website) && (
+                <a
+                  href={company.linkedin_url || company.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline"
+                >
+                  <Globe className="h-3.5 w-3.5" /> {company.domain || company.linkedin_url || company.website}
+                </a>
+              )}
             </div>
           </div>
           <span className="status-accent rounded-xl px-4 py-2 text-xs font-bold">
@@ -611,14 +623,14 @@ export function OpportunityDetailsPage({
                   Eligibility Requirements
                 </p>
                 <p>
-                  Min CGPA: <strong className="text-[var(--text-main)]">{job.eligibility_criteria.min_cgpa}</strong> · Batches:{' '}
-                  <strong className="text-[var(--text-main)]">{job.eligibility_criteria.eligible_batches.join(', ')}</strong>
+                  Min CGPA: <strong className="text-[var(--text-main)]">{job.eligibility_criteria?.min_cgpa ?? 0}</strong> · Batches:{' '}
+                  <strong className="text-[var(--text-main)]">{(job.eligibility_criteria?.eligible_batches || []).join(', ') || 'All'}</strong>
                 </p>
                 <p>
-                  Deadline: <strong className="text-[var(--text-main)]">{job.expiry_date}</strong> ({job.expired ? 'Expired' : `${job.daysLeft}d left`})
+                  Deadline: <strong className="text-[var(--text-main)]">{job.expiry_date || 'Open'}</strong> ({job.expired ? 'Expired' : `${job.daysLeft}d left`})
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {job.skills_required.map((s) => (
+                  {(job.skills_required || []).map((s) => (
                     <span
                       key={s}
                       className="rounded border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-main)]"

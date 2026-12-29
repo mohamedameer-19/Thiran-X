@@ -49,7 +49,7 @@ function useEnrichedList(jobs, companies, applications, student) {
       .filter((j) => !j.is_archived)
       .map((job) => ({
         ...job,
-        company: companyMap[job.company_id],
+        company: companyMap[job.company_id] || job.company_ui || null,
         evaluation: student ? evaluateJobMatch(student, job) : null,
         expired: isJobExpired(job.expiry_date),
         daysLeft: getDaysUntilExpiry(job.expiry_date),
@@ -89,6 +89,7 @@ export function PastelExploreJobsPage({
   onToggleSave,
   onOpenOpportunity,
   onApply,
+  isLoading = false,
 }) {
   const [query, setQuery] = useState(initialFilters?.query || '');
   const [locationFilter, setLocationFilter] = useState(initialFilters?.location || '');
@@ -108,6 +109,14 @@ export function PastelExploreJobsPage({
   }, [initialFilters]);
 
   const enriched = useEnrichedList(jobs, companies, applications, student);
+
+  const categoryOptions = useMemo(() => {
+    const names = new Set((categories || []).map((c) => c.name).filter(Boolean));
+    enriched
+      .filter((j) => !j.is_internship && j.category)
+      .forEach((j) => names.add(j.category));
+    return [...names].sort();
+  }, [categories, enriched]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -247,9 +256,9 @@ export function PastelExploreJobsPage({
                     className="w-full appearance-none rounded-xl border border-white/50 bg-transparent px-3 py-2 pr-8 text-xs font-medium text-[#0F172A] focus:border-[#7C3AED] focus:bg-white/18 focus:outline-none"
                   >
                     <option value="all">All Categories</option>
-                    {categories.map((c) => (
-                      <option key={c.category_id} value={c.name}>
-                        {c.name}
+                    {categoryOptions.map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
                       </option>
                     ))}
                   </select>
@@ -317,7 +326,16 @@ export function PastelExploreJobsPage({
           </button>
         </div>
 
-        {displayedActive.length === 0 ? (
+        {isLoading && displayedActive.length === 0 ? (
+          <div className="rounded-3xl border border-white/50 bg-transparent p-10 text-center backdrop-blur-xl">
+            <p className="font-display text-base font-bold text-[#0F172A]">
+              Loading live jobs from Supabase...
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Fetching verified employer openings and trust details.
+            </p>
+          </div>
+        ) : displayedActive.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-indigo-300/60 bg-transparent p-10 text-center backdrop-blur-xl">
             <p className="font-display text-base font-bold text-[#0F172A]">
               No matching active jobs found
@@ -372,6 +390,21 @@ export function PastelExploreJobsPage({
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
                       <span className="truncate">{job.city}</span>
                     </p>
+
+                    {(job.company?.iso_certified || job.company?.startuptn_registered) && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {job.company?.iso_certified && (
+                          <span className="status-emerald rounded-md px-2 py-0.5 text-[10px] font-bold">
+                            ISO Certified
+                          </span>
+                        )}
+                        {job.company?.startuptn_registered && (
+                          <span className="status-sky rounded-md px-2 py-0.5 text-[10px] font-bold">
+                            StartupTN
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap gap-1.5">
                       {(job.skills_required || []).slice(0, 3).map((sk) => (
@@ -495,6 +528,7 @@ export function PastelExploreInternshipsPage({
   onToggleSave,
   onOpenOpportunity,
   onApply,
+  isLoading = false,
 }) {
   const [query, setQuery] = useState(initialFilters?.query || '');
   const [locationFilter, setLocationFilter] = useState(initialFilters?.location || '');
@@ -523,6 +557,14 @@ export function PastelExploreInternshipsPage({
   }, [initialFilters]);
 
   const enriched = useEnrichedList(jobs, companies, applications, student);
+
+  const internCategoryOptions = useMemo(() => {
+    const names = new Set((categories || []).map((c) => c.name).filter(Boolean));
+    enriched
+      .filter((j) => j.is_internship && j.category)
+      .forEach((j) => names.add(j.category));
+    return [...names].sort();
+  }, [categories, enriched]);
 
   const internships = useMemo(() => {
     const priority = { 'comp-google': 1, 'comp-microsoft': 2, 'comp-amazon': 3, 'comp-tcs': 4 };
@@ -652,9 +694,9 @@ export function PastelExploreInternshipsPage({
                     className="w-full appearance-none rounded-xl border border-white/50 bg-transparent px-3 py-2 pr-8 text-xs font-medium text-[#0F172A] focus:border-[#7C3AED] focus:bg-white/18 focus:outline-none"
                   >
                     <option value="all">All Categories</option>
-                    {categories.map((c) => (
-                      <option key={c.category_id} value={c.name}>
-                        {c.name}
+                    {internCategoryOptions.map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
                       </option>
                     ))}
                   </select>
@@ -753,7 +795,16 @@ export function PastelExploreInternshipsPage({
           </button>
         </div>
 
-        {displayed.length === 0 ? (
+        {isLoading && displayed.length === 0 ? (
+          <div className="rounded-3xl border border-white/50 bg-transparent p-10 text-center backdrop-blur-xl">
+            <p className="font-display text-base font-bold text-[#0F172A]">
+              Loading live internships from Supabase...
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Fetching verified internship listings and company badges.
+            </p>
+          </div>
+        ) : displayed.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-indigo-300/60 bg-transparent p-10 text-center backdrop-blur-xl">
             <p className="font-display text-base font-bold text-[#0F172A]">
               No matching internships found
@@ -816,6 +867,16 @@ export function PastelExploreInternshipsPage({
                   >
                     {intern.is_unpaid ? 'Unpaid' : 'Paid'}
                   </span>
+                  {intern.company?.iso_certified && (
+                    <span className="status-emerald rounded-md px-2 py-0.5 text-[10px] font-bold">
+                      ISO
+                    </span>
+                  )}
+                  {intern.company?.startuptn_registered && (
+                    <span className="status-sky rounded-md px-2 py-0.5 text-[10px] font-bold">
+                      StartupTN
+                    </span>
+                  )}
                   {intern.mentorship?.available && (
                     <span className="status-sky rounded-md px-2 py-0.5 text-[10px] font-bold">
                       Mentored
@@ -960,7 +1021,7 @@ export function PastelExploreInternshipsPage({
 /* ============================================================================
  * COMPANIES DIRECTORY PAGE — Exact Pastel Reference Design
  * ========================================================================== */
-export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany }) {
+export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany, isLoading = false }) {
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState('all');
   const [workMode, setWorkMode] = useState('all');
@@ -973,8 +1034,21 @@ export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany })
 
   const ordered = useMemo(() => {
     const priority = { 'comp-google': 1, 'comp-microsoft': 2, 'comp-amazon': 3, 'comp-tcs': 4 };
-    return [...companies].sort((a, b) => (priority[a.company_id] || 99) - (priority[b.company_id] || 99));
-  }, [companies]);
+    return [...companies].sort((a, b) => {
+      const pDiff = (priority[a.company_id] || 99) - (priority[b.company_id] || 99);
+      if (pDiff !== 0) return pDiff;
+      const countA =
+        (jobs.filter((j) => j.company_id === a.company_id && !j.is_archived && !isJobExpired(j.expiry_date)).length) ||
+        a.active_opportunity_count ||
+        0;
+      const countB =
+        (jobs.filter((j) => j.company_id === b.company_id && !j.is_archived && !isJobExpired(j.expiry_date)).length) ||
+        b.active_opportunity_count ||
+        0;
+      if (countB !== countA) return countB - countA;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }, [companies, jobs]);
 
   const locationOptions = useMemo(() => {
     const set = new Set();
@@ -1210,7 +1284,16 @@ export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany })
           </button>
         </div>
 
-        {displayed.length === 0 ? (
+        {isLoading && displayed.length === 0 ? (
+          <div className="rounded-3xl border border-white/50 bg-transparent p-10 text-center backdrop-blur-xl">
+            <p className="font-display text-base font-bold text-[#0F172A]">
+              Loading live companies from Supabase...
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Fetching verified employers, trust badges, and open role counts.
+            </p>
+          </div>
+        ) : displayed.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-indigo-300/60 bg-transparent p-10 text-center backdrop-blur-xl">
             <p className="font-display text-base font-bold text-[#0F172A]">
               No matching companies found
@@ -1237,18 +1320,40 @@ export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany })
         ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {displayed.map((c) => {
-            const jobCount = jobs.filter(
+            const matchedJobCount = jobs.filter(
               (j) => j.company_id === c.company_id && !j.is_archived && !isJobExpired(j.expiry_date) && !j.is_internship
             ).length;
-            const internCount = jobs.filter(
+            const matchedInternCount = jobs.filter(
               (j) => j.company_id === c.company_id && !j.is_archived && !isJobExpired(j.expiry_date) && j.is_internship
             ).length;
+            const jobCount =
+              typeof c.active_jobs_count === 'number' && jobs.length === 0
+                ? c.active_jobs_count
+                : matchedJobCount;
+            const internCount =
+              typeof c.active_internships_count === 'number' && jobs.length === 0
+                ? c.active_internships_count
+                : matchedInternCount;
+            const rawWebsite = c.linkedin_url || c.website || c.domain || '';
+            const safeWebsiteHref =
+              rawWebsite && /^https?:\/\//i.test(rawWebsite)
+                ? rawWebsite
+                : rawWebsite
+                  ? `https://${rawWebsite}`
+                  : '';
             return (
-              <button
+              <div
                 key={c.company_id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => onOpenCompany(c.company_id)}
-                className="card-interactive flex h-full flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 text-left shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[4px] hover:bg-white/14"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenCompany(c.company_id);
+                  }
+                }}
+                className="card-interactive flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-white/50 bg-transparent p-5 text-left shadow-[0_10px_24px_-16px_rgba(79,70,229,0.12)] backdrop-blur-[4px] hover:bg-white/14"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -1259,17 +1364,44 @@ export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany })
                           {c.name}
                         </h3>
                         <p className="text-[11px] font-medium text-[#64748B]">
-                          {c.industry.split('·')[0].trim()}
+                          {(c.industry || 'Verified Employer').split('·')[0].trim()}
                         </p>
                       </div>
                     </div>
                     <CompanyVerificationBadge status={c.verified_status} />
                   </div>
-                  <p className="line-clamp-2 text-xs text-[#475569]">{c.industry}</p>
-                  <p className="flex items-center gap-1.5 truncate text-xs font-medium text-[#334155]">
-                    <Globe className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
-                    <span className="truncate">{(c.website || c.domain || '').replace(/^https?:\/\//, '')}</span>
-                  </p>
+                  {(c.iso_certified || c.startuptn_registered) && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {c.iso_certified && (
+                        <span className="status-emerald rounded-md px-2 py-0.5 text-[10px] font-bold">
+                          ISO Certified
+                        </span>
+                      )}
+                      {c.startuptn_registered && (
+                        <span className="status-sky rounded-md px-2 py-0.5 text-[10px] font-bold">
+                          StartupTN
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="line-clamp-2 text-xs text-[#475569]">{c.industry || 'Verified Employer'}</p>
+                  {safeWebsiteHref ? (
+                    <a
+                      href={safeWebsiteHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex items-center gap-1.5 truncate text-xs font-medium text-[#334155] hover:text-[#4F46E5] hover:underline"
+                    >
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                      <span className="truncate">{(rawWebsite || '').replace(/^https?:\/\//, '')}</span>
+                    </a>
+                  ) : (
+                    <p className="flex items-center gap-1.5 truncate text-xs font-medium text-[#334155]">
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                      <span className="truncate">{c.headquarters || 'Verified Profile'}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-semibold text-[#334155]">
@@ -1278,7 +1410,7 @@ export function PastelCompaniesDirectoryPage({ companies, jobs, onOpenCompany })
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#4F46E5]" />
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

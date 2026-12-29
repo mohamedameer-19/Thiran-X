@@ -402,7 +402,198 @@ export async function signOutLocal() {
   }
 }
 
-// --- 2. Verified Opportunities Feed (Public) ---
+// --- 2. Verified Opportunities Feed & Direct Portal Queries (Public) ---
+
+export const COMPANY_JOIN_SELECT =
+  'id, name, linkedin_url, iso_certified, startuptn_registered, govt_registered, verification_status, trust_score, rating, is_verified, review_rating';
+
+const COMPANY_LOGO_PALETTES = [
+  'bg-indigo-600 text-white',
+  'bg-violet-600 text-white',
+  'bg-sky-600 text-white',
+  'bg-emerald-600 text-white',
+  'bg-fuchsia-600 text-white',
+  'bg-blue-600 text-white',
+  'bg-teal-600 text-white',
+  'bg-purple-600 text-white',
+];
+
+function getCompanyInitials(name = '') {
+  const words = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'TX';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+function getCompanyLogoColor(name = '') {
+  let hash = 0;
+  const str = String(name || '');
+  for (let i = 0; i < str.length; i += 1) {
+    hash = (hash * 31 + str.charCodeAt(i)) % 100000;
+  }
+  return COMPANY_LOGO_PALETTES[Math.abs(hash) % COMPANY_LOGO_PALETTES.length];
+}
+
+function extractDomainLabel(rawUrl) {
+  const safe = sanitizeExternalUrl(rawUrl);
+  if (!safe) return '';
+  try {
+    const parsed = new URL(safe);
+    return parsed.hostname.replace(/^www\./, '') + (parsed.pathname === '/' ? '' : parsed.pathname);
+  } catch {
+    return String(rawUrl || '').replace(/^https?:\/\//, '');
+  }
+}
+
+export function isActiveOpportunityRow(opp) {
+  if (!opp) return false;
+  if (opp.is_active === false) return false;
+  if (opp.deadline && isDatePast(opp.deadline)) return false;
+  if (opp.open_interview_date && isDatePast(opp.open_interview_date)) return false;
+  return true;
+}
+
+export function mapSupabaseCompanyToUi(row, linkedOpportunities = null) {
+  if (!row) return null;
+  const opps = Array.isArray(linkedOpportunities)
+    ? linkedOpportunities
+    : Array.isArray(row.opportunities)
+      ? row.opportunities
+      : [];
+  const activeOpps = opps.filter(isActiveOpportunityRow);
+  const activeJobsCount = activeOpps.filter((o) => o.opportunity_type === 'Job').length;
+  const activeInternshipsCount = activeOpps.filter((o) => o.opportunity_type === 'Internship').length;
+  const safeLinkedin = sanitizeExternalUrl(row.linkedin_url);
+  const verificationRaw = String(row.verification_status || '').trim().toLowerCase();
+  const verifiedStatus =
+    verificationRaw === 'verified'
+      ? 'verified'
+      : verificationRaw === 'flagged'
+        ? 'flagged'
+        : verificationRaw === 'pending'
+          ? 'pending'
+          : row.is_verified
+            ? 'verified'
+            : 'pending';
+
+  const domains = [...new Set(activeOpps.map((o) => o.domain).filter(Boolean))];
+  const trustScore = getCompanyTrustScore(row);
+  const ratingVal = getCompanyRating(row);
+  const industryLabel =
+    row.industry ||
+    (domains.length > 0 ? domains.join(' · ') : 'Verified Employer');
+  const trustBits = [];
+  if (row.iso_certified) trustBits.push('ISO Certified');
+  if (row.startuptn_registered) trustBits.push('StartupTN Registered');
+  if (row.govt_registered) trustBits.push('Govt Registered');
+
+  return {
+    company_id: row.id,
+    id: row.id,
+    name: row.name || 'Company',
+    logo_initials: getCompanyInitials(row.name),
+    logo_color: getCompanyLogoColor(row.name),
+    linkedin_url: safeLinkedin,
+    website: safeLinkedin || sanitizeExternalUrl(row.website) || '',
+    domain: extractDomainLabel(safeLinkedin || row.website || ''),
+    industry: industryLabel,
+    headquarters: row.headquarters || 'Tamil Nadu, India',
+    company_size: row.company_size || '',
+    verified_status: verifiedStatus,
+    verification_status: row.verification_status || (verifiedStatus === 'verified' ? 'Verified' : 'Pending'),
+    iso_certified: Boolean(row.iso_certified),
+    startuptn_registered: Boolean(row.startuptn_registered),
+    govt_registered: Boolean(row.govt_registered),
+    trust_score: trustScore,
+    rating: ratingVal ? Number(ratingVal) : null,
+    review_rating: row.review_rating ?? null,
+    description:
+      row.description ||
+      `${row.name || 'This employer'} is listed on Thiran X${
+        trustBits.length > 0 ? ` with ${trustBits.join(', ')} verification` : ''
+      }.`,
+    active_jobs_count: activeJobsCount,
+    active_internships_count: activeInternshipsCount,
+    active_opportunity_count: activeOpps.length,
+    trust_metrics: {
+      response_rate: trustScore ? `${trustScore}%` : 'Verified',
+      avg_review_days: ratingVal ? `${ratingVal} ★` : 'Active',
+      hires_this_quarter: activeOpps.length,
+      domain_dns_match: verifiedStatus === 'verified',
+    },
+    source: 'supabase',
+  };
+}
+
+export function mapSupabaseOpportunityToUi(row) {
+  if (!row) return null;
+  const isInternship = String(row.opportunity_type || row.type || '').toLowerCase() === 'internship';
+  const stipendOrSalary = row.stipend_or_salary || (isInternship ? 'Disclosed on apply' : 'Competitive');
+  const isUnpaid = /unpaid/i.test(String(stipendOrSalary));
+  const skills = normalizeSkillList(row.required_skills);
+  const compUi = row.companies ? mapSupabaseCompanyToUi(row.companies) : null;
+  const locationText = row.location || 'India';
+  const openInterviewText = row.open_interview_date
+    ? `Open interview scheduled on ${formatDeadline(row.open_interview_date)}.`
+    : '';
+
+  return {
+    job_id: row.id,
+    id: row.id,
+    company_id: row.company_id,
+    title: row.title || 'Untitled Opportunity',
+    opportunity_type: row.opportunity_type || (isInternship ? 'Internship' : 'Job'),
+    type: row.type || row.opportunity_type || (isInternship ? 'Internship' : 'Job'),
+    is_internship: isInternship,
+    category: row.domain || 'Software Engineering',
+    domain: row.domain || 'Software Engineering',
+    work_mode: row.work_mode || 'Hybrid',
+    city: locationText,
+    district: '',
+    location: locationText,
+    stipend: stipendOrSalary,
+    stipend_or_salary: stipendOrSalary,
+    salary_range: stipendOrSalary,
+    is_unpaid: isUnpaid,
+    duration: isInternship ? 'Flexible' : 'Full-Time',
+    experience_level: isInternship ? 'Student / Intern' : '0–2 yrs / Entry',
+    skills_required: skills,
+    required_skills: skills,
+    expiry_date: row.deadline || '',
+    deadline: row.deadline || '',
+    open_interview_date: row.open_interview_date || null,
+    is_active: row.is_active !== false,
+    is_archived: row.is_active === false,
+    featured: Boolean(row.companies && getCompanyTrustScore(row.companies) >= 90),
+    reported_count: 0,
+    description: [
+      `${row.title || 'This role'} at ${row.companies?.name || 'a verified employer'} (${row.work_mode || 'Hybrid'} · ${locationText}).`,
+      skills.length > 0 ? `Required skills: ${skills.join(', ')}.` : '',
+      openInterviewText,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    responsibilities: [],
+    requirements: skills.map((s) => `Hands-on experience with ${s}`),
+    eligibility_criteria: {
+      min_cgpa: 0,
+      eligible_batches: [2025, 2026, 2027],
+      degree: 'Open to eligible students & job seekers',
+    },
+    mentorship: {
+      available: isInternship,
+      mentor_role: isInternship ? 'Team Mentor' : 'Standard Onboarding',
+      details: openInterviewText || `Compensation: ${stipendOrSalary}`,
+    },
+    companies: row.companies || null,
+    company_ui: compUi,
+    raw_opportunity: row,
+    source: 'supabase',
+  };
+}
 
 export async function fetchVerifiedOpportunities() {
   if (!isSupabaseConfigured || !supabase) {
@@ -411,11 +602,80 @@ export async function fetchVerifiedOpportunities() {
 
   const { data, error } = await supabase
     .from('opportunities')
-    .select('*, companies(*)')
+    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
     .order('deadline', { ascending: true });
 
   if (error) {
     return { data: [], error: error.message || 'Failed to load opportunities.' };
+  }
+
+  return { data: Array.isArray(data) ? data : [], error: null };
+}
+
+export async function fetchJobsFromSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { data: [], error: 'Supabase environment variables are not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('opportunities')
+    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
+    .eq('opportunity_type', 'Job')
+    .order('deadline', { ascending: true });
+
+  if (error) {
+    return { data: [], error: error.message || 'Failed to load jobs.' };
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+  const verifiedVisible = rows.filter((opp) => {
+    const check = isOpportunityEligibleForDisplay(opp);
+    return check.visible;
+  });
+
+  return { data: verifiedVisible, error: null };
+}
+
+export async function fetchInternshipsFromSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { data: [], error: 'Supabase environment variables are not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('opportunities')
+    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
+    .eq('opportunity_type', 'Internship')
+    .order('deadline', { ascending: true });
+
+  if (error) {
+    return { data: [], error: error.message || 'Failed to load internships.' };
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+  const verifiedVisible = rows.filter((opp) => {
+    const check = isOpportunityEligibleForDisplay(opp);
+    return check.visible;
+  });
+
+  return { data: verifiedVisible, error: null };
+}
+
+export async function fetchCompaniesWithCountsFromSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { data: [], error: 'Supabase environment variables are not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('companies')
+    .select(
+      `${COMPANY_JOIN_SELECT}, opportunities(id, opportunity_type, is_active, deadline, open_interview_date, domain, work_mode, location)`
+    )
+    .order('name', { ascending: true });
+
+  if (error) {
+    // Fallback without nested opportunities join if relationship differs
+    const plain = await fetchVerifiedCompanies();
+    return plain;
   }
 
   return { data: Array.isArray(data) ? data : [], error: null };
@@ -440,6 +700,30 @@ export async function fetchVerifiedCompanies() {
     (c) => String(c?.verification_status || '').trim() === 'Verified'
   );
   return { data: verifiedOnly, error: null };
+}
+
+export function subscribeToThiranXRealtime(onChange) {
+  if (!isSupabaseConfigured || !supabase || typeof onChange !== 'function') {
+    return () => {};
+  }
+
+  const channel = supabase
+    .channel('thiranx-realtime')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'opportunities' },
+      (payload) => onChange('opportunities', payload)
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'companies' },
+      (payload) => onChange('companies', payload)
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }
 
 export async function createVerifiedOpportunity(input, verifiedCompanies = []) {

@@ -30,12 +30,18 @@ import {
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   fetchCandidateProfile,
+  fetchCompaniesWithCountsFromSupabase,
+  fetchInternshipsFromSupabase,
+  fetchJobsFromSupabase,
   fetchUserApplications,
   fetchVerifiedCompanies,
   fetchVerifiedOpportunities,
+  mapSupabaseCompanyToUi,
+  mapSupabaseOpportunityToUi,
   signOutLocal,
   startGoogleSignIn,
   submitOneClickApplication,
+  subscribeToThiranXRealtime,
   updateCandidateProfile,
 } from './services/thiranSupabaseService';
 import {
@@ -250,6 +256,10 @@ export default function App() {
   const [profileModalTab, setProfileModalTab] = useState('profile');
   const [verifiedCompanies, setVerifiedCompanies] = useState([]);
   const [verifiedCompaniesLoading, setVerifiedCompaniesLoading] = useState(false);
+  const [liveJobs, setLiveJobs] = useState([]);
+  const [liveInternships, setLiveInternships] = useState([]);
+  const [liveCompanies, setLiveCompanies] = useState([]);
+  const [livePortalLoading, setLivePortalLoading] = useState(Boolean(isSupabaseConfigured && supabase));
   const [postOppModalOpen, setPostOppModalOpen] = useState(false);
   const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
 
@@ -318,6 +328,31 @@ export default function App() {
     }
   };
 
+  const loadLivePortalData = async ({ silent = false } = {}) => {
+    if (!isSupabaseConfigured || !supabase) {
+      setLivePortalLoading(false);
+      return;
+    }
+    if (!silent) setLivePortalLoading(true);
+    try {
+      const [jobsRes, internsRes, compsRes] = await Promise.all([
+        fetchJobsFromSupabase(),
+        fetchInternshipsFromSupabase(),
+        fetchCompaniesWithCountsFromSupabase(),
+      ]);
+      const mappedJobs = (jobsRes?.data || []).map(mapSupabaseOpportunityToUi).filter(Boolean);
+      const mappedInterns = (internsRes?.data || []).map(mapSupabaseOpportunityToUi).filter(Boolean);
+      const mappedCompanies = (compsRes?.data || []).map((c) => mapSupabaseCompanyToUi(c)).filter(Boolean);
+      setLiveJobs(mappedJobs);
+      setLiveInternships(mappedInterns);
+      setLiveCompanies(mappedCompanies);
+    } catch {
+      // Keep previously loaded live data on transient network errors
+    } finally {
+      if (!silent) setLivePortalLoading(false);
+    }
+  };
+
   const loadProtectedUserData = async (userId) => {
     if (!userId) {
       setCandidateProfile(null);
@@ -351,9 +386,10 @@ export default function App() {
       }
     };
 
-    // Always load public Verified Opportunities Feed & Verified Companies from Supabase
+    // Always load public Verified Opportunities Feed, Jobs, Internships, & Companies from Supabase
     loadLiveOpportunities();
     loadVerifiedCompanies();
+    loadLivePortalData();
 
     if (isSupabaseConfigured && supabase) {
       supabase.auth
@@ -405,9 +441,20 @@ export default function App() {
       subscription = data?.subscription || null;
     }
 
+    let unsubscribeRealtime = () => {};
+    if (isSupabaseConfigured && supabase) {
+      unsubscribeRealtime = subscribeToThiranXRealtime(() => {
+        if (!active) return;
+        loadLivePortalData({ silent: true });
+        loadLiveOpportunities();
+        loadVerifiedCompanies();
+      });
+    }
+
     return () => {
       active = false;
       subscription?.unsubscribe?.();
+      unsubscribeRealtime();
     };
   }, []);
 
@@ -782,10 +829,15 @@ export default function App() {
   const handleApply = (jobOrId) => {
     const job =
       typeof jobOrId === 'string'
-        ? jobs.find((j) => j.job_id === jobOrId)
+        ? liveAllOpportunities.find((j) => j.job_id === jobOrId) ||
+          jobs.find((j) => j.job_id === jobOrId)
         : jobOrId;
     if (!job) {
       notify('Opportunity could not be found.');
+      return;
+    }
+    if (job.source === 'supabase' && job.raw_opportunity) {
+      handleApplyOpportunity(job.raw_opportunity);
       return;
     }
     if (isJobExpired(job.expiry_date) || job.is_archived) {
@@ -1047,13 +1099,23 @@ export default function App() {
     notify('Support inquiry recorded.');
   };
 
+  const useSupabasePublicCatalog = Boolean(isSupabaseConfigured && supabase);
+  const liveAllOpportunities = useMemo(
+    () => [...liveJobs, ...liveInternships],
+    [liveJobs, liveInternships]
+  );
+  const publicJobs = useSupabasePublicCatalog ? liveJobs : jobs;
+  const publicInternships = useSupabasePublicCatalog ? liveInternships : jobs;
+  const publicAllOpportunities = useSupabasePublicCatalog ? liveAllOpportunities : jobs;
+  const publicCompanies = useSupabasePublicCatalog ? liveCompanies : companies;
+
   const activeRolesCount = useMemo(
-    () => jobs.filter((j) => !j.is_archived && !isJobExpired(j.expiry_date)).length,
-    [jobs]
+    () => publicAllOpportunities.filter((j) => !j.is_archived && !isJobExpired(j.expiry_date)).length,
+    [publicAllOpportunities]
   );
   const verifiedCompaniesCount = useMemo(
-    () => companies.filter((c) => c.verified_status === 'verified').length,
-    [companies]
+    () => publicCompanies.filter((c) => c.verified_status === 'verified').length,
+    [publicCompanies]
   );
 
   // Toast UI (shared across public website and portals)
@@ -1088,7 +1150,7 @@ export default function App() {
         companiesLoading={verifiedCompaniesLoading}
         onRefreshCompanies={loadVerifiedCompanies}
         onCreated={async (created) => {
-          await loadLiveOpportunities();
+          await Promise.all([loadLiveOpportunities(), loadLivePortalData({ silent: true })]);
           notify(`Published "${created?.title || 'Opportunity'}" to the live verified feed.`);
         }}
       />
@@ -1266,8 +1328,15 @@ export default function App() {
   }
 
   const selectedCompany =
-    companies.find((c) => c.company_id === selectedCompanyId) || companies[0];
-  const selectedJob = jobs.find((j) => j.job_id === selectedJobId) || jobs[0];
+    publicCompanies.find((c) => c.company_id === selectedCompanyId) ||
+    companies.find((c) => c.company_id === selectedCompanyId) ||
+    publicCompanies[0] ||
+    companies[0];
+  const selectedJob =
+    publicAllOpportunities.find((j) => j.job_id === selectedJobId) ||
+    jobs.find((j) => j.job_id === selectedJobId) ||
+    publicAllOpportunities[0] ||
+    jobs[0];
 
   // Public Website Shell (Consistent Atmosphere + Header + Transitions across Home, Jobs, Internships, Companies & more)
   return (
@@ -1356,46 +1425,49 @@ export default function App() {
         {page === 'jobs' && (
           <ExploreJobsPage
             student={activeStudent}
-            companies={companies}
+            companies={publicCompanies}
             categories={categories}
-            jobs={jobs}
+            jobs={publicJobs}
             applications={applications}
             savedIds={savedIds}
             initialFilters={publicSearchFilters}
             onToggleSave={handleToggleSave}
             onOpenOpportunity={handleOpenOpportunity}
             onApply={handleApply}
+            isLoading={useSupabasePublicCatalog && livePortalLoading}
           />
         )}
 
         {page === 'internships' && (
           <ExploreInternshipsPage
             student={activeStudent}
-            companies={companies}
+            companies={publicCompanies}
             categories={categories}
-            jobs={jobs}
+            jobs={publicInternships}
             applications={applications}
             savedIds={savedIds}
             initialFilters={publicSearchFilters}
             onToggleSave={handleToggleSave}
             onOpenOpportunity={handleOpenOpportunity}
             onApply={handleApply}
+            isLoading={useSupabasePublicCatalog && livePortalLoading}
           />
         )}
 
         {page === 'companies' && (
           <CompaniesDirectoryPage
-            companies={companies}
-            jobs={jobs}
+            companies={publicCompanies}
+            jobs={publicAllOpportunities}
             onOpenCompany={handleOpenCompany}
+            isLoading={useSupabasePublicCatalog && livePortalLoading}
           />
         )}
 
         {page === 'company-profile' && (
           <CompanyProfilePage
             company={selectedCompany}
-            jobs={jobs}
-            companies={companies}
+            jobs={publicAllOpportunities}
+            companies={publicCompanies}
             applications={applications}
             student={activeStudent}
             savedIds={savedIds}
@@ -1410,8 +1482,8 @@ export default function App() {
           <OpportunityDetailsPage
             jobId={selectedJob?.job_id}
             student={activeStudent}
-            companies={companies}
-            jobs={jobs}
+            companies={publicCompanies}
+            jobs={publicAllOpportunities}
             applications={applications}
             savedIds={savedIds}
             onToggleSave={handleToggleSave}
