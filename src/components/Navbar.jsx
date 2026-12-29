@@ -23,6 +23,7 @@ export default function Navbar({
   onLogout,
   onQuickSearch,
   authUser,
+  profile = null,
   onGoogleSignIn,
   onOpenProfile,
   onPostOpportunity,
@@ -127,6 +128,7 @@ export default function Navbar({
             <div className="hidden items-center gap-2 sm:flex">
               <GoogleAuthControls
                 authUser={authUser}
+                profile={profile}
                 onNavigate={onNavigate}
                 onOpenProfile={onOpenProfile}
                 onPostOpportunity={onPostOpportunity}
@@ -215,6 +217,7 @@ export default function Navbar({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/40 pt-3">
               <GoogleAuthControls
                 authUser={authUser}
+                profile={profile}
                 onNavigate={(target) => {
                   onNavigate(target);
                   setMobileMenuOpen(false);

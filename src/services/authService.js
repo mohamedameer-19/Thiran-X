@@ -6,6 +6,14 @@ const AUTH_USERS_KEY = 'thiranx_auth_users_v1';
 const AUTH_SESSION_KEY = 'thiranx_auth_session_v1';
 const OAUTH_PENDING_ROLE_KEY = 'thiranx_pending_oauth_role_v1';
 
+export const PROFILE_REMOVED_MESSAGE = 'Your account profile was removed or deactivated.';
+
+function createProfileDeletedError() {
+  const err = new Error(PROFILE_REMOVED_MESSAGE);
+  err.code = 'PROFILE_DELETED';
+  return err;
+}
+
 async function sha256Hex(input) {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
     const encoded = new TextEncoder().encode(input);
@@ -188,14 +196,129 @@ function sanitizeTotpCode(code) {
   return String(code || '').replace(/\D/g, '').slice(0, 6);
 }
 
-function consumePendingOAuthRole() {
+function setPendingOAuthIntent({ role, isSignup = false }) {
+  const safeRole = role === 'recruiter' ? 'recruiter' : 'student';
   try {
-    const val = sessionStorage.getItem(OAUTH_PENDING_ROLE_KEY);
-    sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
-    return val === 'recruiter' || val === 'student' ? val : null;
+    sessionStorage.setItem(
+      OAUTH_PENDING_ROLE_KEY,
+      JSON.stringify({ role: safeRole, isSignup: Boolean(isSignup) })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function peekPendingOAuthIntent() {
+  try {
+    const raw = sessionStorage.getItem(OAUTH_PENDING_ROLE_KEY);
+    if (!raw) return null;
+    if (raw === 'recruiter' || raw === 'student') {
+      return { role: raw, isSignup: false };
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.role === 'recruiter' || parsed.role === 'student')) {
+      return { role: parsed.role, isSignup: Boolean(parsed.isSignup) };
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+function clearPendingOAuthIntent() {
+  try {
+    sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function sanitizeClientSignupRole(rawRole) {
+  return rawRole === 'recruiter' ? 'recruiter' : 'student';
+}
+
+export async function upsertUserProfileAndRole({
+  user,
+  role,
+  fullName,
+  profileId = null,
+  companyId = null,
+}) {
+  if (!isSupabaseConfigured || !supabase || !user?.id) return null;
+  const safeRole = sanitizeClientSignupRole(role);
+  const cleanEmail = (user.email || '').trim().toLowerCase();
+  const meta = user.user_metadata || {};
+  const cleanName =
+    String(fullName || meta.full_name || meta.name || '').trim() ||
+    deriveNameFromEmail(cleanEmail);
+
+  const base = {
+    id: user.id,
+    email: cleanEmail,
+    role: safeRole,
+  };
+  const optionalIds = {
+    ...(profileId ? { profile_id: profileId } : {}),
+    ...(companyId ? { company_id: companyId } : {}),
+  };
+
+  const attempts = [
+    { ...base, ...optionalIds, full_name: cleanName, name: cleanName },
+    { ...base, full_name: cleanName, name: cleanName },
+    { ...base, full_name: cleanName },
+    { ...base, name: cleanName },
+    { ...base },
+  ];
+
+  let upserted = null;
+  let lastError = null;
+  for (const payload of attempts) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .upsert(payload, { onConflict: 'id' })
+      .select('*')
+      .maybeSingle();
+    if (!error) {
+      upserted = data || payload;
+      lastError = null;
+      break;
+    }
+    lastError = error;
+    if (!/column .* does not exist/i.test(error.message || '')) {
+      break;
+    }
+  }
+
+  if (lastError) {
+    throw new Error(lastError.message || 'Unable to save account profile and role.');
+  }
+
+  // Best-effort sync to optional user_roles table if present in the database
+  try {
+    await supabase
+      .from('user_roles')
+      .upsert({ user_id: user.id, role: safeRole }, { onConflict: 'user_id' });
+  } catch {
+    // Ignore if user_roles table does not exist or is restricted
+  }
+
+  return upserted;
+}
+
+export async function verifyProfileRowExists(user) {
+  if (!isSupabaseConfigured || !supabase || !user?.id) {
+    return { exists: true, profile: null, error: null };
+  }
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (error) {
+    return { exists: true, profile: null, error: error.message || 'Profile check failed.' };
+  }
+  return { exists: Boolean(data), profile: data || null, error: null };
 }
 
 export function deriveNameFromEmail(email) {
@@ -214,23 +337,67 @@ export function deriveNameFromEmail(email) {
     .join(' ');
 }
 
-async function resolveSupabaseProfile(user) {
+export async function resolveSupabaseProfile(user, { allowCreateFromSignup = false } = {}) {
   if (!supabase || !user) return null;
 
-  const { data: profile } = await supabase
+  const { data: existingProfile, error: profileError } = await supabase
     .from('profiles')
-    .select('id, role, profile_id, company_id, name, email')
+    .select('*')
     .eq('id', user.id)
     .maybeSingle();
 
   const meta = user.user_metadata || {};
-  const pendingRole = consumePendingOAuthRole();
+  const pendingIntent = peekPendingOAuthIntent();
+  const canCreateProfile =
+    allowCreateFromSignup ||
+    Boolean(pendingIntent?.isSignup) ||
+    meta.signup_pending_profile === true;
+
+  let profile = existingProfile || null;
+
+  if (!profileError && !profile) {
+    if (canCreateProfile) {
+      const selectedRole = sanitizeClientSignupRole(
+        pendingIntent?.role || meta.role || 'student'
+      );
+      const cleanName = (meta.full_name || meta.name || '').trim() || deriveNameFromEmail(user.email);
+      profile = await upsertUserProfileAndRole({
+        user,
+        role: selectedRole,
+        fullName: cleanName,
+        profileId: meta.profile_id || null,
+        companyId: meta.company_id || null,
+      });
+      clearPendingOAuthIntent();
+      if (meta.signup_pending_profile === true) {
+        await supabase.auth
+          .updateUser({ data: { signup_pending_profile: false, role: selectedRole, full_name: cleanName } })
+          .catch(() => {});
+      }
+    } else {
+      // User exists in auth.users, but their row in public.profiles was deleted/removed.
+      clearPendingOAuthIntent();
+      await supabase.auth.signOut().catch(() => {});
+      saveSession(null);
+      throw createProfileDeletedError();
+    }
+  } else if (profile) {
+    clearPendingOAuthIntent();
+    if (meta.signup_pending_profile === true) {
+      await supabase.auth
+        .updateUser({ data: { signup_pending_profile: false } })
+        .catch(() => {});
+    }
+  }
+
   // Existing profile row always wins; never permit self-assigned admin role from client state.
-  const rawRole = profile?.role || meta.role || pendingRole || 'student';
+  const rawRole = profile?.role || meta.role || pendingIntent?.role || 'student';
   const safeRole = ['student', 'recruiter', 'admin'].includes(rawRole) ? rawRole : 'student';
   const resolvedEmail = (profile?.email || user.email || '').toLowerCase();
-  const rawName = (profile?.name || meta.name || meta.full_name || '').trim();
-  const displayName = rawName || deriveNameFromEmail(resolvedEmail);
+  // Always read display name from public.profiles FIRST, falling back to user_metadata only if empty.
+  const profileName = (profile?.full_name || profile?.name || '').trim();
+  const metaName = (meta.full_name || meta.name || '').trim();
+  const displayName = profileName || metaName || deriveNameFromEmail(resolvedEmail);
 
   return {
     user_id: user.id,
@@ -266,17 +433,13 @@ export async function restoreSupabaseSession() {
   return appSession;
 }
 
-export async function signInWithGoogle(preferredRole = 'student') {
+export async function signInWithGoogle(preferredRole = 'student', { isSignup = false } = {}) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase is not connected yet. Add your Supabase environment keys first.');
   }
 
-  const safeRole = preferredRole === 'recruiter' ? 'recruiter' : 'student';
-  try {
-    sessionStorage.setItem(OAUTH_PENDING_ROLE_KEY, safeRole);
-  } catch {
-    // ignore storage errors
-  }
+  const safeRole = sanitizeClientSignupRole(preferredRole);
+  setPendingOAuthIntent({ role: safeRole, isSignup });
 
   const redirectTo =
     typeof window !== 'undefined' ? window.location.origin : undefined;
@@ -293,11 +456,7 @@ export async function signInWithGoogle(preferredRole = 'student') {
   });
 
   if (error || !data?.url) {
-    try {
-      sessionStorage.removeItem(OAUTH_PENDING_ROLE_KEY);
-    } catch {
-      // ignore
-    }
+    clearPendingOAuthIntent();
     throw new Error(
       error?.message ||
         'Google Sign-In could not be started. Make sure Google is enabled in your Supabase Authentication providers.'
@@ -504,9 +663,11 @@ export async function registerAccount({
         emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         data: {
           role,
+          full_name: cleanName,
           name: cleanName,
           profile_id: profileId,
           company_id: targetCompanyId,
+          signup_pending_profile: true,
         },
       },
     });
@@ -522,7 +683,14 @@ export async function registerAccount({
       };
     }
 
-    const profile = await resolveSupabaseProfile(data.user);
+    await upsertUserProfileAndRole({
+      user: data.user,
+      role,
+      fullName: cleanName,
+      profileId,
+      companyId: targetCompanyId,
+    });
+    const profile = await resolveSupabaseProfile(data.user, { allowCreateFromSignup: true });
     const session = { ...profile, aal: 'aal1' };
     saveSession(session);
     return { session, extra };
@@ -675,7 +843,9 @@ export async function verifyEmailOtpCode({ email, code, expectedRole }) {
   if (!user) {
     throw new Error('Verification succeeded, but please sign in to continue.');
   }
-  const profile = await resolveSupabaseProfile(user);
+  const profile = await resolveSupabaseProfile(user, {
+    allowCreateFromSignup: user.user_metadata?.signup_pending_profile === true,
+  });
   if (expectedRole && profile.role !== expectedRole) {
     await supabase.auth.signOut().catch(() => {});
     throw new Error(`This account belongs to the ${profile.role} portal.`);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, Lock } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -23,6 +23,7 @@ import {
   OpportunityDetailsPage,
 } from './components/PublicPages';
 import {
+  PROFILE_REMOVED_MESSAGE,
   getSavedSession,
   restoreSupabaseSession,
   saveSession,
@@ -42,6 +43,7 @@ import {
   submitOneClickApplication,
   subscribeToThiranXRealtime,
   updateCandidateProfile,
+  updateProfileDisplayName,
 } from './services/thiranSupabaseService';
 import {
   hydrateFromRemoteSupabase,
@@ -261,6 +263,8 @@ export default function App() {
   const [livePortalLoading, setLivePortalLoading] = useState(Boolean(isSupabaseConfigured && supabase));
   const [postOppModalOpen, setPostOppModalOpen] = useState(false);
   const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
+  const [authNoticeError, setAuthNoticeError] = useState('');
+  const lastDeletedNoticeAtRef = useRef(0);
 
   const pushRouteUrl = (nextPage, jobId = selectedJobId, companyId = selectedCompanyId) => {
     if (typeof window === 'undefined') return;
@@ -354,6 +358,78 @@ export default function App() {
     }
   };
 
+  const syncProfileIdentityIntoState = (nextProfile, nextAuthUser) => {
+    if (nextProfile) {
+      setCandidateProfile(nextProfile);
+    }
+    if (nextAuthUser) {
+      setAuthUser(nextAuthUser);
+    }
+    const resolvedName = (
+      nextProfile?.full_name ||
+      nextProfile?.name ||
+      nextAuthUser?.user_metadata?.full_name ||
+      nextAuthUser?.user_metadata?.name ||
+      ''
+    ).trim();
+    if (!resolvedName) return;
+
+    setSession((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, name: resolvedName };
+      saveSession(updated);
+      return updated;
+    });
+
+    const matchEmail = (nextProfile?.email || nextAuthUser?.email || '').toLowerCase();
+    const matchProfileId = nextProfile?.profile_id || '';
+    setStudents((prev) => {
+      const updated = prev.map((s) =>
+        (matchProfileId && s.student_id === matchProfileId) ||
+        (matchEmail && s.email?.toLowerCase() === matchEmail)
+          ? { ...s, name: resolvedName }
+          : s
+      );
+      const changed = updated.find((s, i) => s !== prev[i]);
+      if (changed) saveStudents(updated, changed);
+      return changed ? updated : prev;
+    });
+    setRecruiters((prev) => {
+      const updated = prev.map((r) =>
+        (matchProfileId && r.recruiter_id === matchProfileId) ||
+        (matchEmail && r.email?.toLowerCase() === matchEmail)
+          ? { ...r, name: resolvedName }
+          : r
+      );
+      const changed = updated.some((r, i) => r !== prev[i]);
+      if (changed) saveRecruiters(updated);
+      return changed ? updated : prev;
+    });
+  };
+
+  const forceSignOutDeletedProfile = async () => {
+    const now = Date.now();
+    const shouldAnnounce = now - lastDeletedNoticeAtRef.current > 2000;
+    lastDeletedNoticeAtRef.current = now;
+
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    saveSession(null);
+    setAuthUser(null);
+    setSession(null);
+    setCandidateProfile(null);
+    setUserApplications([]);
+    setProfileModalOpen(false);
+    setPostOppModalOpen(false);
+    setAuthNoticeError(PROFILE_REMOVED_MESSAGE);
+    setPage('login');
+    pushRouteUrl('login');
+    if (shouldAnnounce) {
+      notify(PROFILE_REMOVED_MESSAGE);
+    }
+  };
+
   const loadProtectedUserData = async (userId) => {
     if (!userId) {
       setCandidateProfile(null);
@@ -364,8 +440,20 @@ export default function App() {
       fetchCandidateProfile(userId).catch(() => ({ data: null, error: null })),
       fetchUserApplications(userId).catch(() => ({ data: [], error: null })),
     ]);
-    setCandidateProfile(profRes?.data || null);
+    const loadedProfile = profRes?.data || null;
+    setCandidateProfile(loadedProfile);
     setUserApplications(Array.isArray(appsRes?.data) ? appsRes.data : []);
+    if (loadedProfile) {
+      const profName = (loadedProfile.full_name || loadedProfile.name || '').trim();
+      if (profName) {
+        setSession((prev) => {
+          if (!prev || prev.name === profName) return prev;
+          const updated = { ...prev, name: profName, role: loadedProfile.role || prev.role };
+          saveSession(updated);
+          return updated;
+        });
+      }
+    }
   };
 
   // Optional Supabase remote hydration + Auth session sync (including Google OAuth return)
@@ -377,13 +465,46 @@ export default function App() {
         window.location.hash.includes('access_token='));
 
     let handledOAuthRedirect = false;
-    const applyRestoredSession = (restored) => {
+    const applyRestoredSession = (restored, nextUser = null) => {
       if (!active || !restored) return;
-      setSession((prev) => prev || restored);
+      if (nextUser) setAuthUser(nextUser);
+      setAuthNoticeError('');
+      setSession((prev) => {
+        const merged =
+          prev && prev.user_id === restored.user_id
+            ? { ...prev, ...restored }
+            : restored;
+        saveSession(merged);
+        return merged;
+      });
       if (isOAuthReturn && !handledOAuthRedirect) {
         handledOAuthRedirect = true;
         window.history.replaceState({ page: 'home' }, '', window.location.pathname === '/' ? '/' : window.location.pathname);
         notify(`Welcome, ${restored.name}! Signed in with Google.`);
+      }
+    };
+
+    const verifyAndHydrateAuth = async (fallbackUser = null) => {
+      try {
+        const restored = await restoreSupabaseSession();
+        if (!active) return;
+        if (restored) {
+          const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: null }));
+          const verifiedUser = userData?.user || fallbackUser;
+          if (!active) return;
+          setAuthUser(verifiedUser || null);
+          applyRestoredSession(restored, verifiedUser);
+          if (verifiedUser?.id) {
+            loadProtectedUserData(verifiedUser.id);
+          }
+        } else if (!fallbackUser) {
+          setAuthUser(null);
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err?.code === 'PROFILE_DELETED') {
+          await forceSignOutDeletedProfile();
+        }
       }
     };
 
@@ -398,15 +519,12 @@ export default function App() {
         .then(({ data }) => {
           if (!active) return;
           const user = data?.session?.user || null;
-          setAuthUser(user);
           if (user) {
-            loadProtectedUserData(user.id);
+            verifyAndHydrateAuth(user);
+          } else {
+            setAuthUser(null);
           }
         })
-        .catch(() => {});
-
-      restoreSupabaseSession()
-        .then(applyRestoredSession)
         .catch(() => {});
     }
     hydrateFromRemoteSupabase()
@@ -424,19 +542,21 @@ export default function App() {
       const { data } = supabase.auth.onAuthStateChange((event, nextSupabaseSession) => {
         if (!active) return;
         const user = nextSupabaseSession?.user || null;
-        setAuthUser(user);
 
         if (event === 'SIGNED_OUT' || !user) {
+          setAuthUser(null);
           setSession(null);
           saveSession(null);
           setCandidateProfile(null);
           setUserApplications([]);
           setProfileModalOpen(false);
-        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          loadProtectedUserData(user.id);
-          restoreSupabaseSession()
-            .then(applyRestoredSession)
-            .catch(() => {});
+        } else if (
+          event === 'INITIAL_SESSION' ||
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'USER_UPDATED'
+        ) {
+          verifyAndHydrateAuth(user);
         }
       });
       subscription = data?.subscription || null;
@@ -569,6 +689,7 @@ export default function App() {
 
   // Auth Callbacks
   const handleAuthSuccess = (nextSession, extra) => {
+    setAuthNoticeError('');
     setSession(nextSession);
     saveSession(nextSession);
 
@@ -691,7 +812,26 @@ export default function App() {
     loadVerifiedCompanies();
   };
 
+  const handleUpdateDisplayName = async (newName) => {
+    if (!authUser) {
+      throw new Error('Please sign in first.');
+    }
+    try {
+      const { profile: updatedProfile, authUser: updatedAuthUser } =
+        await updateProfileDisplayName(authUser, newName);
+      syncProfileIdentityIntoState(updatedProfile, updatedAuthUser);
+      notify(`Profile name updated to "${updatedProfile?.full_name || newName}".`);
+      return updatedProfile;
+    } catch (err) {
+      if (err?.code === 'PROFILE_DELETED') {
+        await forceSignOutDeletedProfile();
+      }
+      throw err;
+    }
+  };
+
   const handleSaveCandidateProfile = async ({
+    full_name,
     skills,
     resume_text,
     preferred_domain,
@@ -700,15 +840,24 @@ export default function App() {
     if (!authUser) {
       throw new Error('Please sign in first.');
     }
-    const updated = await updateCandidateProfile(authUser, {
-      skills,
-      resume_text,
-      preferred_domain,
-      preferred_work_mode,
-    });
-    setCandidateProfile(updated);
-    notify('Resume, skills, preferred domain, and work mode saved.');
-    return updated;
+    try {
+      const { profile: updatedProfile, authUser: updatedAuthUser } =
+        await updateCandidateProfile(authUser, {
+          full_name,
+          skills,
+          resume_text,
+          preferred_domain,
+          preferred_work_mode,
+        });
+      syncProfileIdentityIntoState(updatedProfile, updatedAuthUser);
+      notify('Profile name, resume, skills, and preferences saved.');
+      return updatedProfile;
+    } catch (err) {
+      if (err?.code === 'PROFILE_DELETED') {
+        await forceSignOutDeletedProfile();
+      }
+      throw err;
+    }
   };
 
   const handleApplyOpportunity = async (opportunity) => {
@@ -818,12 +967,32 @@ export default function App() {
     notify(exists ? 'Removed from saved opportunities.' : 'Saved to your shortlist.');
   };
 
-  const handleUpdateStudent = (updatedStudent) => {
+  const handleUpdateStudent = async (updatedStudent) => {
+    const prevStudent = students.find((s) => s.student_id === updatedStudent.student_id);
     const next = students.map((s) =>
       s.student_id === updatedStudent.student_id ? updatedStudent : s
     );
     setStudents(next);
     saveStudents(next, updatedStudent);
+
+    const newName = String(updatedStudent.name || '').trim();
+    const prevName = String(prevStudent?.name || '').trim();
+    if (authUser && newName.length >= 2 && newName !== prevName) {
+      try {
+        const { profile: updatedProfile, authUser: updatedAuthUser } =
+          await updateProfileDisplayName(authUser, newName);
+        syncProfileIdentityIntoState(updatedProfile, updatedAuthUser);
+        notify(`Name updated to "${newName}" across your profile and account.`);
+        return;
+      } catch (err) {
+        if (err?.code === 'PROFILE_DELETED') {
+          await forceSignOutDeletedProfile();
+          return;
+        }
+        notify(err?.message || 'Unable to sync name to your Supabase profile.');
+        return;
+      }
+    }
     notify('Student profile, skills, and eligibility updated.');
   };
 
@@ -1142,6 +1311,7 @@ export default function App() {
         opportunities={liveOpportunities}
         applications={userApplications}
         onSaveProfile={handleSaveCandidateProfile}
+        onUpdateDisplayName={handleUpdateDisplayName}
         initialTab={profileModalTab}
       />
       <PostOpportunityModal
@@ -1364,6 +1534,7 @@ export default function App() {
         onLogout={handleLogout}
         onQuickSearch={handleQuickSearch}
         authUser={authUser}
+        profile={candidateProfile}
         onGoogleSignIn={handleGoogleSignIn}
         onOpenProfile={() => handleOpenProfile('profile')}
         onPostOpportunity={handleOpenPostOpportunity}
@@ -1518,6 +1689,8 @@ export default function App() {
             onNavigate={navigate}
             onAuthSuccess={handleAuthSuccess}
             onNotify={notify}
+            externalError={authNoticeError}
+            onClearExternalError={() => setAuthNoticeError('')}
           />
         )}
 

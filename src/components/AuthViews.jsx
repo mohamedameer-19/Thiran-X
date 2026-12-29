@@ -63,6 +63,8 @@ export default function AuthViews({
   onNavigate,
   onAuthSuccess,
   onNotify,
+  externalError = '',
+  onClearExternalError,
 }) {
   const [role, setRole] = useState('student');
   const [email, setEmail] = useState('');
@@ -86,8 +88,14 @@ export default function AuthViews({
   const [resetOtpSent, setResetOtpSent] = useState(false);
   const [resetOtpCode, setResetOtpCode] = useState('');
 
-  const [error, setError] = useState('');
+  const [error, setError] = useState(externalError || '');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (externalError) {
+      setError(externalError);
+    }
+  }, [externalError]);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleOAuthUrl, setGoogleOAuthUrl] = useState('');
@@ -142,7 +150,8 @@ export default function AuthViews({
     window.clearTimeout(window.__thiranxGoogleResetTimer);
     window.__thiranxGoogleResetTimer = window.setTimeout(() => setGoogleLoading(false), 2500);
     try {
-      const result = await signInWithGoogle(role);
+      onClearExternalError?.();
+      const result = await signInWithGoogle(role, { isSignup: mode === 'signup' });
       if (result?.blockedInIframe && result?.url) {
         window.clearTimeout(window.__thiranxGoogleResetTimer);
         setGoogleLoading(false);

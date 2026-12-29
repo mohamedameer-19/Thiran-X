@@ -4,6 +4,7 @@ import { getAvatarFromUser, getDisplayNameFromUser } from '../services/thiranSup
 
 export default function GoogleAuthControls({
   authUser,
+  profile = null,
   onNavigate,
   onOpenProfile,
   onPostOpportunity,
@@ -12,7 +13,7 @@ export default function GoogleAuthControls({
 }) {
   if (authUser) {
     const avatarUrl = getAvatarFromUser(authUser);
-    const fullName = getDisplayNameFromUser(authUser);
+    const fullName = getDisplayNameFromUser(authUser, profile);
     return (
       <div className="flex flex-wrap items-center gap-2">
         {onPostOpportunity && (

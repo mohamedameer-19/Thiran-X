@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Briefcase,
+  Check,
   CheckCircle2,
   ClipboardList,
   FileText,
   Loader2,
+  Pencil,
   Plus,
   Save,
   Sparkles,
@@ -49,9 +51,14 @@ export default function CandidateProfileModal({
   opportunities = [],
   applications = [],
   onSaveProfile,
+  onUpdateDisplayName,
   initialTab = 'profile',
 }) {
   const [tab, setTab] = useState(initialTab);
+  const [fullName, setFullName] = useState('');
+  const [editingHeaderName, setEditingHeaderName] = useState(false);
+  const [headerNameDraft, setHeaderNameDraft] = useState('');
+  const [savingHeaderName, setSavingHeaderName] = useState(false);
   const [skills, setSkills] = useState([]);
   const [skillInput, setSkillInput] = useState('');
   const [resumeText, setResumeText] = useState('');
@@ -64,7 +71,11 @@ export default function CandidateProfileModal({
 
   useEffect(() => {
     if (open) {
+      const currentName = getDisplayNameFromUser(authUser, profile);
       setTab(initialTab);
+      setFullName(currentName);
+      setHeaderNameDraft(currentName);
+      setEditingHeaderName(false);
       setSkills(normalizeSkillList(profile?.skills || []));
       setResumeText(profile?.resume_text || '');
       setPreferredDomain(profile?.preferred_domain || 'All');
@@ -74,7 +85,7 @@ export default function CandidateProfileModal({
       setFeedback(null);
       setError(null);
     }
-  }, [open, initialTab, profile]);
+  }, [open, initialTab, profile, authUser]);
 
   const activeOpportunities = useMemo(
     () => opportunities.filter((o) => isOpportunityEligibleForDisplay(o).visible),
@@ -107,7 +118,44 @@ export default function CandidateProfileModal({
   if (!open || !authUser) return null;
 
   const avatarUrl = getAvatarFromUser(authUser);
-  const displayName = getDisplayNameFromUser(authUser);
+  const displayName = getDisplayNameFromUser(authUser, profile);
+  const roleLabel = profile?.role
+    ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1)
+    : null;
+
+  const handleSaveHeaderName = async () => {
+    const clean = headerNameDraft.trim();
+    if (clean.length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+    setSavingHeaderName(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      if (onUpdateDisplayName) {
+        await onUpdateDisplayName(clean);
+      } else {
+        await onSaveProfile({
+          full_name: clean,
+          skills,
+          resume_text: resumeText,
+          preferred_domain: preferredDomain,
+          preferred_work_mode: preferredWorkMode,
+        });
+      }
+      setFullName(clean);
+      setEditingHeaderName(false);
+      setFeedback('Name updated across your profile and account.');
+    } catch (err) {
+      if (err?.code === 'PROFILE_DELETED') {
+        return;
+      }
+      setError(err?.message || 'Unable to update your name.');
+    } finally {
+      setSavingHeaderName(false);
+    }
+  };
 
   const addSkillsFromText = (text) => {
     const parsed = normalizeSkillList(
@@ -158,6 +206,12 @@ export default function CandidateProfileModal({
     setError(null);
     setFeedback(null);
     try {
+      const cleanName = fullName.trim();
+      if (cleanName && cleanName.length < 2) {
+        setError('Full name must be at least 2 characters.');
+        setSaving(false);
+        return;
+      }
       const extracted = resumeText.trim()
         ? extractSkillsFromResumeText(resumeText, extraOppKeywords)
         : [];
@@ -167,14 +221,20 @@ export default function CandidateProfileModal({
       setSkillInput('');
 
       await onSaveProfile({
+        full_name: cleanName || displayName,
         skills: finalSkills,
         resume_text: resumeText,
         preferred_domain: preferredDomain,
         preferred_work_mode: preferredWorkMode,
       });
+      setHeaderNameDraft(cleanName || displayName);
+      setEditingHeaderName(false);
       setExtractMessage(null);
-      setFeedback('Profile saved! Recommendations, Skill-Gap scores, and filters are now synced.');
+      setFeedback('Profile saved! Name, recommendations, Skill-Gap scores, and filters are now synced.');
     } catch (err) {
+      if (err?.code === 'PROFILE_DELETED') {
+        return;
+      }
       setError(err?.message || 'Unable to save profile.');
     } finally {
       setSaving(false);
@@ -207,11 +267,80 @@ export default function CandidateProfileModal({
                 {displayName.slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div className="min-w-0">
-              <h2 className="truncate font-display text-lg font-extrabold text-[#0F172A] sm:text-xl">
-                {displayName}
-              </h2>
-              <p className="truncate text-xs text-[#475569]">{authUser.email}</p>
+            <div className="min-w-0 flex-1">
+              {editingHeaderName ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={headerNameDraft}
+                    onChange={(e) => setHeaderNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveHeaderName();
+                      } else if (e.key === 'Escape') {
+                        setHeaderNameDraft(displayName);
+                        setEditingHeaderName(false);
+                      }
+                    }}
+                    placeholder="Enter full name"
+                    className="min-w-[160px] flex-1 rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingHeaderName}
+                    onClick={handleSaveHeaderName}
+                    aria-label="Save name"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#4338CA] disabled:opacity-60"
+                  >
+                    {savingHeaderName ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" />
+                    )}
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingHeaderName}
+                    onClick={() => {
+                      setHeaderNameDraft(displayName);
+                      setEditingHeaderName(false);
+                    }}
+                    aria-label="Cancel edit"
+                    className="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-[#475569] hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h2 className="truncate font-display text-lg font-extrabold text-[#0F172A] sm:text-xl">
+                    {displayName}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderNameDraft(displayName);
+                      setEditingHeaderName(true);
+                      setError(null);
+                      setFeedback(null);
+                    }}
+                    className="btn-press inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200/90 bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#4F46E5] transition-colors hover:border-indigo-400 hover:bg-white"
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </button>
+                </div>
+              )}
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <p className="truncate text-xs text-[#475569]">{authUser.email}</p>
+                {roleLabel && (
+                  <span className="rounded-full bg-indigo-100/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                    {roleLabel}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <button
@@ -266,6 +395,28 @@ export default function CandidateProfileModal({
                   <span>{error}</span>
                 </div>
               )}
+
+              {/* Full Name */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="profile-full-name"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334155]"
+                >
+                  Full Name
+                </label>
+                <input
+                  id="profile-full-name"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    setFeedback(null);
+                  }}
+                  placeholder="Enter your full name"
+                  className="w-full rounded-xl border border-indigo-200/80 bg-white/85 px-3.5 py-2.5 text-xs font-semibold text-[#0F172A] placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none sm:text-sm"
+                />
+              </div>
 
               {/* Paste Resume Text + Keyword Extractor (PoC #2) */}
               <div className="space-y-2 rounded-2xl border border-indigo-200/80 bg-white/65 p-4">

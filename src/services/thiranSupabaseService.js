@@ -119,7 +119,9 @@ export function isEmbeddedIframe() {
   }
 }
 
-export function getDisplayNameFromUser(user) {
+export function getDisplayNameFromUser(user, profile = null) {
+  const profileName = (profile?.full_name || profile?.name || '').trim();
+  if (profileName) return profileName;
   if (!user) return '';
   const meta = user.user_metadata || {};
   const fullName = (meta.full_name || meta.name || '').trim();
@@ -883,9 +885,90 @@ export async function fetchCandidateProfile(userId) {
   };
 }
 
+function normalizeLoadedProfile(row) {
+  if (!row) return null;
+  const resolvedName = (row.full_name || row.name || '').trim();
+  return {
+    ...row,
+    full_name: resolvedName,
+    name: resolvedName,
+    skills: normalizeSkillList(row.skills),
+    resume_text: row.resume_text || '',
+    preferred_domain: row.preferred_domain || 'All',
+    preferred_work_mode: row.preferred_work_mode || 'All',
+  };
+}
+
+export async function updateProfileDisplayName(user, newName) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+  if (!user?.id) {
+    throw new Error('Please sign in to update your name.');
+  }
+  const cleanName = String(newName || '').trim();
+  if (cleanName.length < 2) {
+    throw new Error('Full name must be at least 2 characters.');
+  }
+
+  let updatedRow = null;
+  let lastErr = null;
+  const attempts = [
+    { full_name: cleanName, name: cleanName },
+    { full_name: cleanName },
+    { name: cleanName },
+  ];
+
+  for (const patch of attempts) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(patch)
+      .eq('id', user.id)
+      .select('*')
+      .maybeSingle();
+    if (!error) {
+      updatedRow = data;
+      lastErr = null;
+      break;
+    }
+    lastErr = error;
+    // Retry only when a column doesn't exist in this schema
+    if (!/column .* does not exist/i.test(error.message || '')) {
+      break;
+    }
+  }
+
+  if (lastErr) {
+    throw new Error(lastErr.message || 'Unable to update your profile name.');
+  }
+  if (!updatedRow) {
+    const err = new Error('Your account profile was removed or deactivated.');
+    err.code = 'PROFILE_DELETED';
+    throw err;
+  }
+
+  const { data: authUpdateData, error: authUpdateErr } = await supabase.auth.updateUser({
+    data: {
+      full_name: cleanName,
+      name: cleanName,
+    },
+  });
+  if (authUpdateErr) {
+    throw new Error(authUpdateErr.message || 'Profile saved, but failed to refresh account name.');
+  }
+
+  return {
+    profile: normalizeLoadedProfile({ ...updatedRow, full_name: cleanName, name: cleanName }),
+    authUser: authUpdateData?.user || {
+      ...user,
+      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName, name: cleanName },
+    },
+  };
+}
+
 export async function updateCandidateProfile(
   user,
-  { skills, resume_text, preferred_domain, preferred_work_mode }
+  { full_name, name, skills, resume_text, preferred_domain, preferred_work_mode }
 ) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase is not configured.');
@@ -902,83 +985,81 @@ export async function updateCandidateProfile(
     ? preferred_domain
     : 'All';
   const cleanResume = String(resume_text || '').trim().slice(0, 20000);
+  const cleanName = String(full_name ?? name ?? '').trim();
 
-  const patch = {
+  if (cleanName && cleanName.length < 2) {
+    throw new Error('Full name must be at least 2 characters.');
+  }
+
+  const basePatch = {
     skills: cleanSkills,
     resume_text: cleanResume,
     preferred_domain: safeDomain,
     preferred_work_mode: safeMode,
   };
 
-  // Try updating the existing profile row first (only non-role candidate fields)
-  const { data: updated, error: updateError } = await supabase
-    .from('profiles')
-    .update(patch)
-    .eq('id', user.id)
-    .select('*')
-    .maybeSingle();
+  const patchAttempts = cleanName
+    ? [
+        { ...basePatch, full_name: cleanName, name: cleanName },
+        { ...basePatch, full_name: cleanName },
+        { ...basePatch, name: cleanName },
+      ]
+    : [basePatch];
 
-  if (updateError) {
-    throw new Error(updateError.message || 'Failed to update profile.');
-  }
+  let updated = null;
+  let lastError = null;
 
-  if (updated) {
-    return {
-      ...updated,
-      skills: normalizeSkillList(updated.skills),
-      resume_text: updated.resume_text || '',
-      preferred_domain: updated.preferred_domain || 'All',
-      preferred_work_mode: updated.preferred_work_mode || 'All',
-    };
-  }
-
-  // Create profile row safely if missing (never assigning admin role)
-  const displayName = getDisplayNameFromUser(user);
-  const avatarUrl = getAvatarFromUser(user);
-  const insertPayload = {
-    id: user.id,
-    email: (user.email || '').toLowerCase(),
-    name: displayName,
-    profile_id: `stu-${user.id.slice(0, 8)}`,
-    ...patch,
-  };
-  if (avatarUrl) {
-    insertPayload.avatar_url = avatarUrl;
-  }
-
-  const { data: inserted, error: insertError } = await supabase
-    .from('profiles')
-    .upsert(insertPayload, { onConflict: 'id' })
-    .select('*')
-    .single();
-
-  if (insertError) {
-    const { data: minimal, error: minimalError } = await supabase
+  for (const patch of patchAttempts) {
+    const { data, error } = await supabase
       .from('profiles')
-      .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
+      .update(patch)
+      .eq('id', user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (minimalError) {
-      throw new Error(
-        minimalError.message || insertError.message || 'Unable to save profile.'
-      );
+    if (!error) {
+      updated = data;
+      lastError = null;
+      break;
     }
-    return {
-      ...minimal,
-      skills: normalizeSkillList(minimal.skills),
-      resume_text: minimal.resume_text || '',
-      preferred_domain: minimal.preferred_domain || 'All',
-      preferred_work_mode: minimal.preferred_work_mode || 'All',
+    lastError = error;
+    if (!/column .* does not exist/i.test(error.message || '')) {
+      break;
+    }
+  }
+
+  if (lastError) {
+    throw new Error(lastError.message || 'Failed to update profile.');
+  }
+
+  if (!updated) {
+    const err = new Error('Your account profile was removed or deactivated.');
+    err.code = 'PROFILE_DELETED';
+    throw err;
+  }
+
+  let updatedAuthUser = user;
+  if (cleanName) {
+    const { data: authUpdateData, error: authUpdateErr } = await supabase.auth.updateUser({
+      data: {
+        full_name: cleanName,
+        name: cleanName,
+      },
+    });
+    if (authUpdateErr) {
+      throw new Error(authUpdateErr.message || 'Profile saved, but failed to update auth display name.');
+    }
+    updatedAuthUser = authUpdateData?.user || {
+      ...user,
+      user_metadata: { ...(user.user_metadata || {}), full_name: cleanName, name: cleanName },
     };
   }
 
   return {
-    ...inserted,
-    skills: normalizeSkillList(inserted.skills),
-    resume_text: inserted.resume_text || '',
-    preferred_domain: inserted.preferred_domain || 'All',
-    preferred_work_mode: inserted.preferred_work_mode || 'All',
+    profile: normalizeLoadedProfile(
+      cleanName ? { ...updated, full_name: cleanName, name: cleanName } : updated
+    ),
+    authUser: updatedAuthUser,
   };
 }
 
