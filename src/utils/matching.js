@@ -141,14 +141,18 @@ function normalizeSkillToken(skill) {
 
 export function isJobExpired(expiryDateStr, referenceDate = getTodayStart()) {
   if (!expiryDateStr) return false;
-  const expiry = new Date(expiryDateStr + 'T23:59:59');
+  const clean = String(expiryDateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+  const expiry = new Date(clean + 'T23:59:59');
   if (Number.isNaN(expiry.getTime())) return false;
   return expiry < referenceDate;
 }
 
 export function getDaysUntilExpiry(expiryDateStr, referenceDate = getTodayStart()) {
   if (!expiryDateStr) return 0;
-  const expiry = new Date(expiryDateStr + 'T23:59:59');
+  const clean = String(expiryDateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return 0;
+  const expiry = new Date(clean + 'T23:59:59');
   if (Number.isNaN(expiry.getTime())) return 0;
   const diffMs = expiry.getTime() - referenceDate.getTime();
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));

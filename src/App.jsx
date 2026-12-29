@@ -29,10 +29,9 @@ import {
 } from './services/authService';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
+  fetchAllOpportunitiesFromSupabase,
   fetchCandidateProfile,
   fetchCompaniesWithCountsFromSupabase,
-  fetchInternshipsFromSupabase,
-  fetchJobsFromSupabase,
   fetchUserApplications,
   fetchVerifiedCompanies,
   fetchVerifiedOpportunities,
@@ -335,17 +334,19 @@ export default function App() {
     }
     if (!silent) setLivePortalLoading(true);
     try {
-      const [jobsRes, internsRes, compsRes] = await Promise.all([
-        fetchJobsFromSupabase(),
-        fetchInternshipsFromSupabase(),
+      const [oppsRes, compsRes] = await Promise.all([
+        fetchAllOpportunitiesFromSupabase(),
         fetchCompaniesWithCountsFromSupabase(),
       ]);
-      const mappedJobs = (jobsRes?.data || []).map(mapSupabaseOpportunityToUi).filter(Boolean);
-      const mappedInterns = (internsRes?.data || []).map(mapSupabaseOpportunityToUi).filter(Boolean);
-      const mappedCompanies = (compsRes?.data || []).map((c) => mapSupabaseCompanyToUi(c)).filter(Boolean);
-      setLiveJobs(mappedJobs);
-      setLiveInternships(mappedInterns);
-      setLiveCompanies(mappedCompanies);
+      if (!oppsRes?.error) {
+        const mappedAll = (oppsRes?.data || []).map(mapSupabaseOpportunityToUi).filter(Boolean);
+        setLiveJobs(mappedAll.filter((o) => !o.is_internship));
+        setLiveInternships(mappedAll.filter((o) => o.is_internship));
+      }
+      if (!compsRes?.error) {
+        const mappedCompanies = (compsRes?.data || []).map((c) => mapSupabaseCompanyToUi(c)).filter(Boolean);
+        setLiveCompanies(mappedCompanies);
+      }
     } catch {
       // Keep previously loaded live data on transient network errors
     } finally {
@@ -1395,9 +1396,9 @@ export default function App() {
             student={activeStudent}
             session={session}
             onLogout={handleLogout}
-            companies={companies}
+            companies={publicCompanies}
             categories={categories}
-            jobs={jobs}
+            jobs={publicAllOpportunities}
             applications={applications}
             savedIds={savedIds}
             onToggleSave={handleToggleSave}
@@ -1412,9 +1413,12 @@ export default function App() {
             onPostOpportunity={handleOpenPostOpportunity}
             onSignOut={handleLogout}
             liveOpportunities={liveOpportunities}
-            liveOpportunitiesLoading={liveOpportunitiesLoading}
+            liveOpportunitiesLoading={useSupabasePublicCatalog && livePortalLoading}
             liveOpportunitiesError={liveOpportunitiesError}
-            onRefreshOpportunities={loadLiveOpportunities}
+            onRefreshOpportunities={() => {
+              loadLiveOpportunities();
+              loadLivePortalData();
+            }}
             candidateProfile={candidateProfile}
             userApplications={userApplications}
             applyingOpportunityId={applyingOpportunityId}

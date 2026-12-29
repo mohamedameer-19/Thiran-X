@@ -448,12 +448,20 @@ function extractDomainLabel(rawUrl) {
   }
 }
 
+export function shouldExcludeOpportunity(opp) {
+  if (!opp) return true;
+  const titleLower = String(opp.title || '').toLowerCase();
+  if (titleLower.includes('expired') || titleLower.includes('scam')) {
+    return true;
+  }
+  if (opp.deadline && isDatePast(opp.deadline)) {
+    return true;
+  }
+  return false;
+}
+
 export function isActiveOpportunityRow(opp) {
-  if (!opp) return false;
-  if (opp.is_active === false) return false;
-  if (opp.deadline && isDatePast(opp.deadline)) return false;
-  if (opp.open_interview_date && isDatePast(opp.open_interview_date)) return false;
-  return true;
+  return !shouldExcludeOpportunity(opp);
 }
 
 export function mapSupabaseCompanyToUi(row, linkedOpportunities = null) {
@@ -530,27 +538,31 @@ export function mapSupabaseCompanyToUi(row, linkedOpportunities = null) {
 
 export function mapSupabaseOpportunityToUi(row) {
   if (!row) return null;
-  const isInternship = String(row.opportunity_type || row.type || '').toLowerCase() === 'internship';
+  const typeRaw = String(row.opportunity_type || row.type || 'Job').trim().toLowerCase();
+  const isInternship = typeRaw === 'internship';
   const stipendOrSalary = row.stipend_or_salary || (isInternship ? 'Disclosed on apply' : 'Competitive');
   const isUnpaid = /unpaid/i.test(String(stipendOrSalary));
   const skills = normalizeSkillList(row.required_skills);
   const compUi = row.companies ? mapSupabaseCompanyToUi(row.companies) : null;
-  const locationText = row.location || 'India';
+  const locationText = row.location || '';
   const openInterviewText = row.open_interview_date
     ? `Open interview scheduled on ${formatDeadline(row.open_interview_date)}.`
     : '';
+  const categoryText = row.domain || row.category || '';
+  const experienceText = row.experience_level || row.experience || '';
+  const deadlineClean = row.deadline ? String(row.deadline).slice(0, 10) : '';
 
   return {
     job_id: row.id,
     id: row.id,
     company_id: row.company_id,
     title: row.title || 'Untitled Opportunity',
-    opportunity_type: row.opportunity_type || (isInternship ? 'Internship' : 'Job'),
-    type: row.type || row.opportunity_type || (isInternship ? 'Internship' : 'Job'),
+    opportunity_type: isInternship ? 'Internship' : 'Job',
+    type: isInternship ? 'Internship' : 'Job',
     is_internship: isInternship,
-    category: row.domain || 'Software Engineering',
-    domain: row.domain || 'Software Engineering',
-    work_mode: row.work_mode || 'Hybrid',
+    category: categoryText,
+    domain: categoryText,
+    work_mode: row.work_mode || '',
     city: locationText,
     district: '',
     location: locationText,
@@ -559,18 +571,20 @@ export function mapSupabaseOpportunityToUi(row) {
     salary_range: stipendOrSalary,
     is_unpaid: isUnpaid,
     duration: isInternship ? 'Flexible' : 'Full-Time',
-    experience_level: isInternship ? 'Student / Intern' : '0–2 yrs / Entry',
+    experience_level: experienceText,
     skills_required: skills,
     required_skills: skills,
-    expiry_date: row.deadline || '',
-    deadline: row.deadline || '',
+    expiry_date: deadlineClean,
+    deadline: deadlineClean,
     open_interview_date: row.open_interview_date || null,
     is_active: row.is_active !== false,
-    is_archived: row.is_active === false,
+    is_archived: false,
     featured: Boolean(row.companies && getCompanyTrustScore(row.companies) >= 90),
     reported_count: 0,
     description: [
-      `${row.title || 'This role'} at ${row.companies?.name || 'a verified employer'} (${row.work_mode || 'Hybrid'} · ${locationText}).`,
+      `${row.title || 'This role'} at ${row.companies?.name || 'a verified employer'}${
+        row.work_mode || locationText ? ` (${[row.work_mode, locationText].filter(Boolean).join(' · ')})` : ''
+      }.`,
       skills.length > 0 ? `Required skills: ${skills.join(', ')}.` : '',
       openInterviewText,
     ]
@@ -595,69 +609,80 @@ export function mapSupabaseOpportunityToUi(row) {
   };
 }
 
-export async function fetchVerifiedOpportunities() {
+async function queryOpportunitiesWithCompanyJoin(extraFilter = null) {
   if (!isSupabaseConfigured || !supabase) {
     return { data: [], error: 'Supabase environment variables are not configured.' };
   }
 
-  const { data, error } = await supabase
-    .from('opportunities')
-    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
-    .order('deadline', { ascending: true });
+  const run = async (companyFields) => {
+    let req = supabase
+      .from('opportunities')
+      .select(`*, companies(${companyFields})`)
+      .order('deadline', { ascending: true, nullsFirst: false });
+    if (extraFilter?.column && extraFilter?.value !== undefined) {
+      req = req.eq(extraFilter.column, extraFilter.value);
+    }
+    return req;
+  };
 
-  if (error) {
-    return { data: [], error: error.message || 'Failed to load opportunities.' };
+  let res = await run(COMPANY_JOIN_SELECT);
+  if (res.error) {
+    // Graceful fallback if optional company columns differ across environments
+    res = await run('name, linkedin_url, iso_certified, startuptn_registered');
+  }
+  if (res.error) {
+    res = await run('*');
+  }
+  if (res.error) {
+    return { data: [], error: res.error.message || 'Failed to load opportunities.' };
   }
 
-  return { data: Array.isArray(data) ? data : [], error: null };
+  return { data: Array.isArray(res.data) ? res.data : [], error: null };
+}
+
+export async function fetchVerifiedOpportunities() {
+  return queryOpportunitiesWithCompanyJoin();
+}
+
+export async function fetchAllOpportunitiesFromSupabase() {
+  const { data, error } = await queryOpportunitiesWithCompanyJoin();
+  if (error) {
+    return { data: [], error };
+  }
+  return {
+    data: data.filter((opp) => !shouldExcludeOpportunity(opp)),
+    error: null,
+  };
 }
 
 export async function fetchJobsFromSupabase() {
-  if (!isSupabaseConfigured || !supabase) {
-    return { data: [], error: 'Supabase environment variables are not configured.' };
-  }
-
-  const { data, error } = await supabase
-    .from('opportunities')
-    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
-    .eq('opportunity_type', 'Job')
-    .order('deadline', { ascending: true });
-
+  const { data, error } = await queryOpportunitiesWithCompanyJoin();
   if (error) {
-    return { data: [], error: error.message || 'Failed to load jobs.' };
+    return { data: [], error };
   }
 
-  const rows = Array.isArray(data) ? data : [];
-  const verifiedVisible = rows.filter((opp) => {
-    const check = isOpportunityEligibleForDisplay(opp);
-    return check.visible;
+  const jobs = data.filter((opp) => {
+    if (shouldExcludeOpportunity(opp)) return false;
+    const typeRaw = String(opp.opportunity_type || opp.type || 'Job').trim().toLowerCase();
+    return typeRaw !== 'internship';
   });
 
-  return { data: verifiedVisible, error: null };
+  return { data: jobs, error: null };
 }
 
 export async function fetchInternshipsFromSupabase() {
-  if (!isSupabaseConfigured || !supabase) {
-    return { data: [], error: 'Supabase environment variables are not configured.' };
-  }
-
-  const { data, error } = await supabase
-    .from('opportunities')
-    .select(`*, companies(${COMPANY_JOIN_SELECT})`)
-    .eq('opportunity_type', 'Internship')
-    .order('deadline', { ascending: true });
-
+  const { data, error } = await queryOpportunitiesWithCompanyJoin();
   if (error) {
-    return { data: [], error: error.message || 'Failed to load internships.' };
+    return { data: [], error };
   }
 
-  const rows = Array.isArray(data) ? data : [];
-  const verifiedVisible = rows.filter((opp) => {
-    const check = isOpportunityEligibleForDisplay(opp);
-    return check.visible;
+  const internships = data.filter((opp) => {
+    if (shouldExcludeOpportunity(opp)) return false;
+    const typeRaw = String(opp.opportunity_type || opp.type || '').trim().toLowerCase();
+    return typeRaw === 'internship';
   });
 
-  return { data: verifiedVisible, error: null };
+  return { data: internships, error: null };
 }
 
 export async function fetchCompaniesWithCountsFromSupabase() {
@@ -668,14 +693,19 @@ export async function fetchCompaniesWithCountsFromSupabase() {
   const { data, error } = await supabase
     .from('companies')
     .select(
-      `${COMPANY_JOIN_SELECT}, opportunities(id, opportunity_type, is_active, deadline, open_interview_date, domain, work_mode, location)`
+      `${COMPANY_JOIN_SELECT}, opportunities(id, title, opportunity_type, is_active, deadline, open_interview_date, domain, work_mode, location)`
     )
     .order('name', { ascending: true });
 
   if (error) {
-    // Fallback without nested opportunities join if relationship differs
-    const plain = await fetchVerifiedCompanies();
-    return plain;
+    const fallback = await supabase
+      .from('companies')
+      .select('id, name, linkedin_url, iso_certified, startuptn_registered, opportunities(id, title, opportunity_type, deadline)')
+      .order('name', { ascending: true });
+    if (!fallback.error) {
+      return { data: Array.isArray(fallback.data) ? fallback.data : [], error: null };
+    }
+    return fetchVerifiedCompanies();
   }
 
   return { data: Array.isArray(data) ? data : [], error: null };

@@ -126,8 +126,14 @@ export function PastelExploreJobsPage({
       .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
 
     return ordered.filter((j) => {
-      if (categoryFilter !== 'all' && j.category !== categoryFilter) return false;
-      if (workModeFilter !== 'all' && j.work_mode !== workModeFilter) return false;
+      const titleLower = String(j.title || '').toLowerCase();
+      if (titleLower.includes('expired') || titleLower.includes('scam')) return false;
+      if (categoryFilter && categoryFilter !== 'all') {
+        if ((j.category || '').toLowerCase() !== categoryFilter.toLowerCase()) return false;
+      }
+      if (workModeFilter && workModeFilter !== 'all') {
+        if ((j.work_mode || '').toLowerCase() !== workModeFilter.toLowerCase()) return false;
+      }
       if (experienceFilter === 'fresher') {
         const exp = (j.experience_level || '').toLowerCase();
         if (!exp.includes('0') && !exp.includes('fresher') && !exp.includes('entry')) return false;
@@ -138,7 +144,7 @@ export function PastelExploreJobsPage({
       if (eligibilityFilter === 'eligible' && j.evaluation && !j.evaluation.isEligible) return false;
       if (eligibilityFilter === 'verified' && j.company?.verified_status !== 'verified') return false;
       if (eligibilityFilter === 'active' && j.expired) return false;
-      if (loc && !`${j.city} ${j.district}`.toLowerCase().includes(loc)) return false;
+      if (loc && !`${j.city || ''} ${j.district || ''}`.toLowerCase().includes(loc)) return false;
       if (q) {
         const hay = [
           j.title,
@@ -388,7 +394,7 @@ export function PastelExploreJobsPage({
 
                     <p className="flex items-center gap-1.5 text-xs font-medium text-[#475569]">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
-                      <span className="truncate">{job.city}</span>
+                      <span className="truncate">{job.city || 'Location flexible'}</span>
                     </p>
 
                     {(job.company?.iso_certified || job.company?.startuptn_registered) && (
@@ -421,7 +427,7 @@ export function PastelExploreJobsPage({
                   <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3">
                     <div className="flex items-center justify-between gap-2 text-xs text-[#475569]">
                       <span className="truncate">
-                        {job.work_mode} · <strong className="text-[#0F172A]">{job.experience_level || '0–2 yrs exp'}</strong>
+                        {job.work_mode || 'Full-time'} · <strong className="text-[#0F172A]">{job.experience_level || 'Open level'}</strong>
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {student && job.evaluation && (
@@ -578,12 +584,14 @@ export function PastelExploreInternshipsPage({
         return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
       })
       .filter((j) => {
-        if (workModeFilterActive && workMode !== 'all' && j.work_mode !== workMode) return false;
-        if (categoryFilter !== 'all' && j.category !== categoryFilter) return false;
-        if (durationFilter !== 'all' && !(j.duration || '').toLowerCase().includes(durationFilter.toLowerCase())) return false;
+        const titleLower = String(j.title || '').toLowerCase();
+        if (titleLower.includes('expired') || titleLower.includes('scam')) return false;
+        if (workModeFilterActive && workMode && workMode !== 'all' && (j.work_mode || '').toLowerCase() !== workMode.toLowerCase()) return false;
+        if (categoryFilter && categoryFilter !== 'all' && (j.category || '').toLowerCase() !== categoryFilter.toLowerCase()) return false;
+        if (durationFilter && durationFilter !== 'all' && !(j.duration || '').toLowerCase().includes(durationFilter.toLowerCase())) return false;
         if (stipendFilter === 'paid' && j.is_unpaid) return false;
         if (stipendFilter === 'unpaid' && !j.is_unpaid) return false;
-        if (loc && !`${j.city} ${j.district}`.toLowerCase().includes(loc)) return false;
+        if (loc && !`${j.city || ''} ${j.district || ''}`.toLowerCase().includes(loc)) return false;
         if (q) {
           const hay = [
             j.title,

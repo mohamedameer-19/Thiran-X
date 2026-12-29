@@ -59,30 +59,67 @@ export default function LandingHome({
     [companies]
   );
 
+  const isVisibleOpportunity = (j) => {
+    const titleLower = String(j?.title || '').toLowerCase();
+    if (titleLower.includes('expired') || titleLower.includes('scam')) return false;
+    if (j?.expiry_date && isJobExpired(j.expiry_date)) return false;
+    return !j?.is_archived;
+  };
+
   const featuredJobs = useMemo(() => {
     const priority = { 'comp-google': 1, 'comp-microsoft': 2, 'comp-amazon': 3, 'comp-tcs': 4 };
     return jobs
-      .filter((j) => !j.is_archived && !j.is_internship && !isJobExpired(j.expiry_date))
-      .map((j) => ({ ...j, company: companyMap[j.company_id] }))
-      .sort((a, b) => (priority[a.company_id] || 99) - (priority[b.company_id] || 99))
+      .filter(
+        (j) =>
+          isVisibleOpportunity(j) &&
+          !j.is_internship &&
+          (j.opportunity_type ? String(j.opportunity_type).toLowerCase() === 'job' : true)
+      )
+      .map((j) => ({ ...j, company: companyMap[j.company_id] || j.company_ui || null }))
+      .sort((a, b) => {
+        const pDiff = (priority[a.company_id] || 99) - (priority[b.company_id] || 99);
+        if (pDiff !== 0) return pDiff;
+        return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+      })
       .slice(0, 4);
   }, [jobs, companyMap]);
 
   const featuredInternships = useMemo(() => {
     const priority = { 'comp-google': 1, 'comp-microsoft': 2, 'comp-amazon': 3, 'comp-tcs': 4 };
     return jobs
-      .filter((j) => !j.is_archived && j.is_internship && !isJobExpired(j.expiry_date))
-      .map((j) => ({ ...j, company: companyMap[j.company_id] }))
-      .sort((a, b) => (priority[a.company_id] || 99) - (priority[b.company_id] || 99))
+      .filter(
+        (j) =>
+          isVisibleOpportunity(j) &&
+          (j.is_internship || String(j.opportunity_type || '').toLowerCase() === 'internship')
+      )
+      .map((j) => ({ ...j, company: companyMap[j.company_id] || j.company_ui || null }))
+      .sort((a, b) => {
+        const pDiff = (priority[a.company_id] || 99) - (priority[b.company_id] || 99);
+        if (pDiff !== 0) return pDiff;
+        return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+      })
       .slice(0, 4);
   }, [jobs, companyMap]);
 
   const featuredCompanies = useMemo(() => {
     const priority = { 'comp-google': 1, 'comp-microsoft': 2, 'comp-amazon': 3, 'comp-tcs': 4 };
     return [...companies]
-      .sort((a, b) => (priority[a.company_id] || 99) - (priority[b.company_id] || 99))
+      .sort((a, b) => {
+        const pDiff = (priority[a.company_id] || 99) - (priority[b.company_id] || 99);
+        if (pDiff !== 0) return pDiff;
+        const countA =
+          jobs.filter((j) => j.company_id === a.company_id && !j.is_archived && !isJobExpired(j.expiry_date)).length ||
+          a.active_opportunity_count ||
+          0;
+        const countB =
+          jobs.filter((j) => j.company_id === b.company_id && !j.is_archived && !isJobExpired(j.expiry_date)).length ||
+          b.active_opportunity_count ||
+          0;
+        if (countB !== countA) return countB - countA;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      })
       .slice(0, 4);
-  }, [companies]);
+  }, [companies, jobs]);
 
   const handleHeroSearch = (e) => {
     e.preventDefault();
@@ -444,7 +481,7 @@ export default function LandingHome({
       {/* Featured Showcase */}
       <div className="space-y-12">
         {/* FEATURED JOBS */}
-        {featuredJobs.length > 0 && (
+        {(featuredJobs.length > 0 || liveOpportunitiesLoading) && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="inline-flex items-center gap-2 font-display text-xl font-extrabold text-[#0F172A] sm:text-2xl">
@@ -459,6 +496,11 @@ export default function LandingHome({
                 View all jobs <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
+            {featuredJobs.length === 0 ? (
+              <div className="rounded-2xl border border-white/50 bg-transparent p-8 text-center text-xs font-medium text-[#64748B] backdrop-blur-[3px]">
+                Loading live verified job opportunities from Supabase...
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {featuredJobs.map((job) => (
                 <article
@@ -507,11 +549,12 @@ export default function LandingHome({
                 </article>
               ))}
             </div>
+            )}
           </section>
         )}
 
         {/* POPULAR INTERNSHIPS */}
-        {featuredInternships.length > 0 && (
+        {(featuredInternships.length > 0 || liveOpportunitiesLoading) && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="inline-flex items-center gap-2 font-display text-xl font-extrabold text-[#0F172A] sm:text-2xl">
@@ -526,6 +569,11 @@ export default function LandingHome({
                 View all internships <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
+            {featuredInternships.length === 0 ? (
+              <div className="rounded-2xl border border-white/50 bg-transparent p-8 text-center text-xs font-medium text-[#64748B] backdrop-blur-[3px]">
+                Loading live verified internship opportunities from Supabase...
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {featuredInternships.map((intern) => (
                 <article
@@ -573,6 +621,7 @@ export default function LandingHome({
                 </article>
               ))}
             </div>
+            )}
           </section>
         )}
 
