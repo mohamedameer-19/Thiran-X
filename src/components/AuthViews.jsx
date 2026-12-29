@@ -21,6 +21,7 @@ import {
   registerAccount,
   resendVerificationEmail,
   resetPasswordForEmail,
+  sendLoginOtp,
   signInWithGoogle,
   verifyEmailOtpCode,
   verifyMfaChallenge,
@@ -65,8 +66,12 @@ export default function AuthViews({
   onNotify,
   externalError = '',
   onClearExternalError,
+  initialOtpEmail = '',
+  onClearInitialOtpEmail,
 }) {
   const [role, setRole] = useState('student');
+  const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'otp'
+  const [suggestSignup, setSuggestSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -94,6 +99,9 @@ export default function AuthViews({
   useEffect(() => {
     if (externalError) {
       setError(externalError);
+      if (/no registered account|account not found/i.test(externalError)) {
+        setSuggestSignup(true);
+      }
     }
   }, [externalError]);
   const [loading, setLoading] = useState(false);
@@ -104,10 +112,30 @@ export default function AuthViews({
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
-  // Email verification challenge state (shown on signup or unverified login)
+  // Email OTP verification challenge state (6-digit OTP only)
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState('');
+  const [pendingOtpMeta, setPendingOtpMeta] = useState(null);
   const [verifyOtpCode, setVerifyOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingOtp, setResendingOtp] = useState(false);
+
+  useEffect(() => {
+    if (initialOtpEmail) {
+      const clean = initialOtpEmail.trim().toLowerCase();
+      setPendingVerifyEmail(clean);
+      setPendingOtpMeta({
+        email: clean,
+        method: 'signup',
+        isNewSignup: false,
+        isExistingAccount: true,
+        isLoginFlow: true,
+        role,
+        extra: null,
+      });
+      setSuccessMsg(`Please enter the 6-digit OTP code sent to ${clean} to verify your email.`);
+      onClearInitialOtpEmail?.();
+    }
+  }, [initialOtpEmail, onClearInitialOtpEmail, role]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -122,6 +150,7 @@ export default function AuthViews({
     setGoogleLoading(false);
     setGoogleOAuthUrl('');
     setPendingVerifyEmail('');
+    setPendingOtpMeta(null);
     setVerifyOtpCode('');
     setResetOtpSent(false);
     setResetOtpCode('');
@@ -176,9 +205,28 @@ export default function AuthViews({
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+    setSuggestSignup(false);
     setSuccessMsg('');
     setLoading(true);
     try {
+      if (loginMethod === 'otp') {
+        const res = await sendLoginOtp({ email });
+        setPendingVerifyEmail(res.email);
+        setPendingOtpMeta({
+          email: res.email,
+          method: 'email',
+          isNewSignup: false,
+          isExistingAccount: true,
+          isLoginFlow: true,
+          role,
+          extra: null,
+        });
+        setVerifyOtpCode('');
+        setResendCooldown(30);
+        setSuccessMsg(`We sent a 6-digit login OTP to ${res.email}.`);
+        onNotify?.('6-digit login OTP sent to your email.');
+        return;
+      }
       const result = await loginWithCredentials({ email, password, expectedRole: role });
       if (result?.requiresMfa) {
         setMfaChallenge(result);
@@ -188,11 +236,29 @@ export default function AuthViews({
       onAuthSuccess(result);
     } catch (err) {
       if (err?.code === 'EMAIL_NOT_CONFIRMED') {
-        setPendingVerifyEmail(err.email || email.trim().toLowerCase());
+        const targetEmail = err.email || email.trim().toLowerCase();
+        setPendingVerifyEmail(targetEmail);
+        setPendingOtpMeta({
+          email: targetEmail,
+          method: err.otpMethod || 'signup',
+          isNewSignup: false,
+          isExistingAccount: true,
+          isLoginFlow: true,
+          role,
+          extra: null,
+        });
         setVerifyOtpCode('');
+        setResendCooldown(30);
         setError('');
-        setSuccessMsg('');
+        setSuccessMsg(`We sent a 6-digit OTP code to ${targetEmail}.`);
         return;
+      }
+      if (
+        err?.code === 'ACCOUNT_NOT_FOUND' ||
+        err?.code === 'PROFILE_DELETED' ||
+        /account not found|no registered account/i.test(err?.message || '')
+      ) {
+        setSuggestSignup(true);
       }
       setError(err.message);
     } finally {
@@ -211,11 +277,23 @@ export default function AuthViews({
         email: pendingVerifyEmail,
         code: verifyOtpCode,
         expectedRole: role,
+        otpMethod: pendingOtpMeta?.method || 'signup',
+        pendingProfile: pendingOtpMeta,
+        isLoginFlow: Boolean(pendingOtpMeta?.isLoginFlow),
       });
+      const signupExtra = pendingOtpMeta?.extra || null;
       setPendingVerifyEmail('');
+      setPendingOtpMeta(null);
       setVerifyOtpCode('');
-      onAuthSuccess(session);
+      setSuggestSignup(false);
+      onAuthSuccess(session, signupExtra);
     } catch (err) {
+      if (err?.code === 'PROFILE_DELETED') {
+        setPendingVerifyEmail('');
+        setPendingOtpMeta(null);
+        setVerifyOtpCode('');
+        setSuggestSignup(true);
+      }
       setError(err.message);
     } finally {
       setLoading(false);
@@ -223,19 +301,22 @@ export default function AuthViews({
   };
 
   const handleResendVerification = async () => {
-    if (!pendingVerifyEmail || resendCooldown > 0) return;
+    if (!pendingVerifyEmail || resendCooldown > 0 || resendingOtp) return;
     setError('');
     setSuccessMsg('');
-    setLoading(true);
+    setResendingOtp(true);
     try {
-      await resendVerificationEmail(pendingVerifyEmail);
+      const res = await resendVerificationEmail(pendingVerifyEmail);
+      if (res?.method) {
+        setPendingOtpMeta((prev) => (prev ? { ...prev, method: res.method } : prev));
+      }
       setResendCooldown(30);
-      setSuccessMsg(`Verification email resent to ${pendingVerifyEmail}.`);
-      onNotify?.('Verification email resent.');
+      setSuccessMsg(`A new 6-digit OTP code has been sent to ${pendingVerifyEmail}.`);
+      onNotify?.('6-digit OTP resent to your email.');
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Unable to resend OTP. Please try again in a minute.');
     } finally {
-      setLoading(false);
+      setResendingOtp(false);
     }
   };
 
@@ -291,11 +372,25 @@ export default function AuthViews({
         newCompanyDomain: registerNewCompany ? newCompanyDomain : '',
       });
       if (result?.requiresEmailConfirmation) {
-        setPendingVerifyEmail(result.email || email.trim().toLowerCase());
+        const targetEmail = result.email || email.trim().toLowerCase();
+        setPendingVerifyEmail(targetEmail);
+        setPendingOtpMeta({
+          email: targetEmail,
+          method: result.otpMethod || 'signup',
+          isNewSignup: Boolean(result.isNewSignup),
+          isExistingAccount: Boolean(result.isExistingAccount),
+          role: result.pendingRole || role,
+          fullName: result.pendingName || name.trim(),
+          profileId: result.pendingProfileId || null,
+          companyId: result.pendingCompanyId || null,
+          extra: result.extra || null,
+        });
         setVerifyOtpCode('');
         setResendCooldown(30);
-        setSuccessMsg('');
-        onNotify?.('Verification email sent. Confirm your email to sign in.');
+        setSuccessMsg(
+          result.message || `We sent a 6-digit OTP code to ${targetEmail}.`
+        );
+        onNotify?.('6-digit OTP sent to your email.');
         return;
       }
       onAuthSuccess(result.session, result.extra);
@@ -507,7 +602,23 @@ export default function AuthViews({
           {error && (
             <div className="status-red mb-4 flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-xs">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+                <span>{error}</span>
+                {suggestSignup && mode !== 'signup' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setSuggestSignup(false);
+                      onClearExternalError?.();
+                      onNavigate('signup');
+                    }}
+                    className="font-bold underline hover:opacity-80"
+                  >
+                    Register now →
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -578,19 +689,16 @@ export default function AuthViews({
 
           {pendingVerifyEmail && !mfaChallenge && (
             <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-xl border border-amber-300/70 bg-amber-50/70 p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+              <div className="flex items-start gap-3 rounded-xl border border-indigo-200/80 bg-indigo-50/75 p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#2563EB] text-white">
                   <Mail className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 text-xs">
-                  <p className="font-bold text-slate-900">Verify Your Email to Continue</p>
+                  <p className="font-bold text-slate-900">Enter 6-Digit OTP Code</p>
                   <p className="mt-1 break-all text-slate-700">
-                    We sent a verification email to{' '}
-                    <strong className="text-slate-900">{pendingVerifyEmail}</strong>.
-                  </p>
-                  <p className="mt-1.5 text-[11px] text-amber-800">
-                    Wrong or fake email? Click <strong>Use a different email</strong> below — unverified
-                    accounts cannot sign in.
+                    Enter the 6-digit verification code sent to{' '}
+                    <strong className="text-slate-900">{pendingVerifyEmail}</strong> to verify your
+                    account and open your dashboard.
                   </p>
                 </div>
               </div>
@@ -598,7 +706,7 @@ export default function AuthViews({
               <form onSubmit={handleVerifyEmailOtp} className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                    Have a 6-digit verification code? Enter it here
+                    6-Digit OTP Code
                   </label>
                   <div className="relative mt-1">
                     <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
@@ -606,74 +714,93 @@ export default function AuthViews({
                       type="text"
                       inputMode="numeric"
                       autoComplete="one-time-code"
+                      autoFocus
                       maxLength={6}
                       value={verifyOtpCode}
                       onChange={(e) => setVerifyOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="000000"
-                      className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-3 pl-9 font-mono text-base font-bold tracking-[0.28em] text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                      className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-3 pr-3 pl-9 text-center font-mono text-xl font-bold tracking-[0.35em] text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
-                  disabled={loading || verifyOtpCode.length !== 6}
-                  className="btn-accent btn-press flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold disabled:opacity-60"
+                  disabled={loading || resendingOtp || verifyOtpCode.length !== 6}
+                  className="btn-accent btn-press flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold disabled:opacity-60"
                 >
-                  <span>{loading ? 'Verifying...' : 'Verify Code & Sign In'}</span>
+                  <span>{loading ? 'Verifying OTP...' : 'Verify OTP & Continue'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
 
-              <p className="text-center text-[11px] text-[var(--text-secondary)]">
-                Or open the confirmation link in your inbox, then sign in.
-              </p>
-
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
-                  disabled={loading || resendCooldown > 0}
+                  disabled={loading || resendingOtp || resendCooldown > 0}
                   onClick={handleResendVerification}
                   className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-60"
                 >
-                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend email'}
+                  {resendingOtp
+                    ? 'Sending OTP...'
+                    : resendCooldown > 0
+                      ? `Resend OTP in ${resendCooldown}s`
+                      : 'Resend OTP'}
                 </button>
                 <button
                   type="button"
+                  disabled={loading || resendingOtp}
                   onClick={() => {
                     setPendingVerifyEmail('');
+                    setPendingOtpMeta(null);
                     setVerifyOtpCode('');
                     setEmail('');
                     setError('');
                     setSuccessMsg('');
                     onNavigate('signup');
                   }}
-                  className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold"
+                  className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-60"
                 >
                   Use a different email
                 </button>
               </div>
-
-              <p className="text-center text-xs text-[var(--text-secondary)]">
-                Already clicked the link?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingVerifyEmail('');
-                    setVerifyOtpCode('');
-                    setError('');
-                    setSuccessMsg('');
-                    onNavigate('login');
-                  }}
-                  className="font-bold text-[var(--accent-text)] hover:underline"
-                >
-                  Go to Sign In
-                </button>
-              </p>
             </div>
           )}
 
           {mode === 'login' && !mfaChallenge && !pendingVerifyEmail && (
             <form onSubmit={handleLogin} className="space-y-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMethod('password');
+                    setError('');
+                    setSuggestSignup(false);
+                  }}
+                  className={`rounded-lg py-1.5 font-semibold transition-colors ${
+                    loginMethod === 'password'
+                      ? 'bg-white text-[var(--text-main)] shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  Password Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMethod('otp');
+                    setError('');
+                    setSuggestSignup(false);
+                  }}
+                  className={`rounded-lg py-1.5 font-semibold transition-colors ${
+                    loginMethod === 'otp'
+                      ? 'bg-white text-[var(--text-main)] shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  Email OTP Login
+                </button>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                   Email Address
@@ -691,42 +818,49 @@ export default function AuthViews({
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError('');
-                      onNavigate('forgot-password');
-                    }}
-                    className="text-xs font-semibold text-[var(--accent-text)] hover:underline"
-                  >
-                    Forgot password?
-                  </button>
+              {loginMethod === 'password' ? (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        onNavigate('forgot-password');
+                      }}
+                      className="text-xs font-semibold text-[var(--accent-text)] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative mt-1">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter password"
+                      className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-10 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((p) => !p)}
+                      aria-label="Toggle password visibility"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-main)]"
+                    >
+                      {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
-                <div className="relative mt-1">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
-                    className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] py-2.5 pr-10 pl-9 text-sm text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((p) => !p)}
-                    aria-label="Toggle password visibility"
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-main)]"
-                  >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
+              ) : (
+                <p className="rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-700">
+                  We will send a <strong>6-digit OTP code</strong> only if this email is already
+                  registered on Thiran X.
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -735,10 +869,14 @@ export default function AuthViews({
               >
                 <span>
                   {loading
-                    ? 'Signing in...'
-                    : role === 'recruiter'
-                      ? 'Sign In — For Employers'
-                      : `Sign In as ${role.charAt(0).toUpperCase() + role.slice(1)}`}
+                    ? loginMethod === 'otp'
+                      ? 'Sending OTP...'
+                      : 'Signing in...'
+                    : loginMethod === 'otp'
+                      ? 'Send 6-Digit Login OTP'
+                      : role === 'recruiter'
+                        ? 'Sign In — For Employers'
+                        : `Sign In as ${role.charAt(0).toUpperCase() + role.slice(1)}`}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

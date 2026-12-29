@@ -27,6 +27,7 @@ import {
   getSavedSession,
   restoreSupabaseSession,
   saveSession,
+  signInWithGoogle,
 } from './services/authService';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
@@ -39,7 +40,6 @@ import {
   mapSupabaseCompanyToUi,
   mapSupabaseOpportunityToUi,
   signOutLocal,
-  startGoogleSignIn,
   submitOneClickApplication,
   subscribeToThiranXRealtime,
   updateCandidateProfile,
@@ -109,6 +109,13 @@ function parseRouteFromPathname(pathname, jobsList, companiesList) {
   if (clean === '/student-portal' || clean === '/student') return { page: 'student-portal' };
   if (clean === '/recruiter-portal' || clean === '/recruiter') return { page: 'recruiter-portal' };
   if (clean === '/admin-portal' || clean === '/admin') return { page: 'admin-portal' };
+  if (clean === '/dashboard') {
+    const saved = getSavedSession();
+    if (saved?.role && ['student', 'recruiter', 'admin'].includes(saved.role)) {
+      return { page: `${saved.role}-portal` };
+    }
+    return { page: 'login' };
+  }
   const reverse = Object.entries(PAGE_TO_PATH).find(([, path]) => path === clean);
   return { page: reverse ? reverse[0] : 'home' };
 }
@@ -264,6 +271,10 @@ export default function App() {
   const [postOppModalOpen, setPostOppModalOpen] = useState(false);
   const [googleOAuthModalUrl, setGoogleOAuthModalUrl] = useState(null);
   const [authNoticeError, setAuthNoticeError] = useState('');
+  const [pendingOtpEmail, setPendingOtpEmail] = useState('');
+  const [authCheckCompleted, setAuthCheckCompleted] = useState(
+    !Boolean(isSupabaseConfigured && supabase)
+  );
   const lastDeletedNoticeAtRef = useRef(0);
 
   const pushRouteUrl = (nextPage, jobId = selectedJobId, companyId = selectedCompanyId) => {
@@ -407,7 +418,8 @@ export default function App() {
     });
   };
 
-  const forceSignOutDeletedProfile = async () => {
+  const forceSignOutDeletedProfile = async (reasonMessage = PROFILE_REMOVED_MESSAGE) => {
+    const finalMessage = reasonMessage || PROFILE_REMOVED_MESSAGE;
     const now = Date.now();
     const shouldAnnounce = now - lastDeletedNoticeAtRef.current > 2000;
     lastDeletedNoticeAtRef.current = now;
@@ -422,12 +434,13 @@ export default function App() {
     setUserApplications([]);
     setProfileModalOpen(false);
     setPostOppModalOpen(false);
-    setAuthNoticeError(PROFILE_REMOVED_MESSAGE);
+    setPendingOtpEmail('');
+    if (shouldAnnounce) {
+      setAuthNoticeError(finalMessage);
+      notify(finalMessage);
+    }
     setPage('login');
     pushRouteUrl('login');
-    if (shouldAnnounce) {
-      notify(PROFILE_REMOVED_MESSAGE);
-    }
   };
 
   const loadProtectedUserData = async (userId) => {
@@ -503,8 +516,17 @@ export default function App() {
       } catch (err) {
         if (!active) return;
         if (err?.code === 'PROFILE_DELETED') {
-          await forceSignOutDeletedProfile();
+          await forceSignOutDeletedProfile(err.message);
+        } else if (err?.code === 'EMAIL_NOT_CONFIRMED') {
+          saveSession(null);
+          setSession(null);
+          setAuthUser(null);
+          setPendingOtpEmail(err.email || '');
+          setPage('login');
+          pushRouteUrl('login');
         }
+      } finally {
+        if (active) setAuthCheckCompleted(true);
       }
     };
 
@@ -523,9 +545,12 @@ export default function App() {
             verifyAndHydrateAuth(user);
           } else {
             setAuthUser(null);
+            setAuthCheckCompleted(true);
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (active) setAuthCheckCompleted(true);
+        });
     }
     hydrateFromRemoteSupabase()
       .then((remote) => {
@@ -581,8 +606,19 @@ export default function App() {
 
   const navigate = (nextPage) => {
     if (PORTAL_PAGES.includes(nextPage)) {
-      if (!session) {
-        notify('Please sign in to access your role portal.');
+      const emailUnverified =
+        isSupabaseConfigured &&
+        authUser &&
+        !authUser.email_confirmed_at &&
+        !authUser.confirmed_at &&
+        String(authUser.app_metadata?.provider || '').toLowerCase() !== 'google';
+      if (!session || emailUnverified) {
+        if (emailUnverified) {
+          setPendingOtpEmail((authUser.email || '').toLowerCase());
+          notify('Please verify your email with the 6-digit OTP code before accessing your dashboard.');
+        } else {
+          notify('Please sign in to access your role portal.');
+        }
         setPage('login');
         pushRouteUrl('login');
         window.scrollTo(0, 0);
@@ -784,7 +820,7 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     try {
-      const res = await startGoogleSignIn();
+      const res = await signInWithGoogle('student', { isSignup: false });
       if (res?.blockedInIframe && res?.url) {
         setGoogleOAuthModalUrl(res.url);
       }
@@ -1389,8 +1425,20 @@ export default function App() {
     </div>
   );
 
+  const isPortalEmailVerified =
+    !isSupabaseConfigured ||
+    (authCheckCompleted &&
+      (!authUser ||
+        Boolean(authUser.email_confirmed_at || authUser.confirmed_at) ||
+        String(authUser.app_metadata?.provider || '').toLowerCase() === 'google'));
+
   // Dedicated Role Dashboards (Full-screen Sidebar PortalLayout)
-  if (page === 'student-portal' && session?.role === 'student' && activeStudent) {
+  if (
+    page === 'student-portal' &&
+    session?.role === 'student' &&
+    activeStudent &&
+    isPortalEmailVerified
+  ) {
     return (
       <>
         {imageWarmupNode}
@@ -1425,7 +1473,7 @@ export default function App() {
     );
   }
 
-  if (page === 'recruiter-portal' && session?.role === 'recruiter') {
+  if (page === 'recruiter-portal' && session?.role === 'recruiter' && isPortalEmailVerified) {
     return (
       <>
         {imageWarmupNode}
@@ -1460,7 +1508,7 @@ export default function App() {
     );
   }
 
-  if (page === 'admin-portal' && session?.role === 'admin') {
+  if (page === 'admin-portal' && session?.role === 'admin' && isPortalEmailVerified) {
     return (
       <>
         {imageWarmupNode}
@@ -1691,6 +1739,8 @@ export default function App() {
             onNotify={notify}
             externalError={authNoticeError}
             onClearExternalError={() => setAuthNoticeError('')}
+            initialOtpEmail={pendingOtpEmail}
+            onClearInitialOtpEmail={() => setPendingOtpEmail('')}
           />
         )}
 

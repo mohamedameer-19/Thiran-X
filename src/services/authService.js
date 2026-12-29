@@ -7,11 +7,28 @@ const AUTH_SESSION_KEY = 'thiranx_auth_session_v1';
 const OAUTH_PENDING_ROLE_KEY = 'thiranx_pending_oauth_role_v1';
 
 export const PROFILE_REMOVED_MESSAGE = 'Your account profile was removed or deactivated.';
+export const UNREGISTERED_ACCOUNT_MESSAGE =
+  'No registered account found. Please complete registration first.';
+export const ACCOUNT_NOT_FOUND_MESSAGE = 'Account not found. Please register first.';
 
-function createProfileDeletedError() {
-  const err = new Error(PROFILE_REMOVED_MESSAGE);
+function createProfileDeletedError(message = PROFILE_REMOVED_MESSAGE) {
+  const err = new Error(message);
   err.code = 'PROFILE_DELETED';
   return err;
+}
+
+function isUserEmailConfirmed(user) {
+  if (!user) return false;
+  if (user.email_confirmed_at || user.confirmed_at) return true;
+  const provider = String(user.app_metadata?.provider || '').toLowerCase();
+  if (provider === 'google') return true;
+  if (
+    Array.isArray(user.identities) &&
+    user.identities.some((id) => String(id?.provider || '').toLowerCase() === 'google')
+  ) {
+    return true;
+  }
+  return false;
 }
 
 async function sha256Hex(input) {
@@ -179,13 +196,42 @@ function validateSignupEmail(cleanEmail) {
   }
 }
 
-function createEmailNotConfirmedError(email) {
+function createEmailNotConfirmedError(email, otpMethod = 'signup') {
   const err = new Error(
-    `Please verify ${email} before signing in. Open the confirmation link or enter the verification code sent to that inbox.`
+    `Please verify ${email} with the 6-digit OTP code sent to your inbox.`
   );
   err.code = 'EMAIL_NOT_CONFIRMED';
   err.email = email;
+  err.otpMethod = otpMethod;
   return err;
+}
+
+async function sendSignupOtpFallback(cleanEmail, metadata = null) {
+  const { error: resendError } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+  });
+  if (!resendError) {
+    return { sent: true, method: 'signup' };
+  }
+
+  const otpPayload = {
+    email: cleanEmail,
+    options: {
+      shouldCreateUser: false,
+      ...(metadata ? { data: metadata } : {}),
+    },
+  };
+  const { error: otpError } = await supabase.auth.signInWithOtp(otpPayload);
+  if (!otpError) {
+    return { sent: true, method: 'email' };
+  }
+
+  throw new Error(
+    otpError.message ||
+      resendError.message ||
+      'Unable to send a 6-digit OTP code. Please try again in a minute.'
+  );
 }
 
 function isSafeSvgDataUrl(url) {
@@ -201,7 +247,11 @@ function setPendingOAuthIntent({ role, isSignup = false }) {
   try {
     sessionStorage.setItem(
       OAUTH_PENDING_ROLE_KEY,
-      JSON.stringify({ role: safeRole, isSignup: Boolean(isSignup) })
+      JSON.stringify({
+        role: safeRole,
+        isSignup: Boolean(isSignup),
+        origin: isSignup ? 'signup' : 'login',
+      })
     );
   } catch {
     // ignore storage errors
@@ -213,11 +263,15 @@ export function peekPendingOAuthIntent() {
     const raw = sessionStorage.getItem(OAUTH_PENDING_ROLE_KEY);
     if (!raw) return null;
     if (raw === 'recruiter' || raw === 'student') {
-      return { role: raw, isSignup: false };
+      return { role: raw, isSignup: false, origin: 'login' };
     }
     const parsed = JSON.parse(raw);
     if (parsed && (parsed.role === 'recruiter' || parsed.role === 'student')) {
-      return { role: parsed.role, isSignup: Boolean(parsed.isSignup) };
+      return {
+        role: parsed.role,
+        isSignup: Boolean(parsed.isSignup),
+        origin: parsed.origin === 'signup' ? 'signup' : 'login',
+      };
     }
     return null;
   } catch {
@@ -337,8 +391,17 @@ export function deriveNameFromEmail(email) {
     .join(' ');
 }
 
-export async function resolveSupabaseProfile(user, { allowCreateFromSignup = false } = {}) {
+export async function resolveSupabaseProfile(
+  user,
+  { allowCreateFromSignup = false, isLoginFlow = false } = {}
+) {
   if (!supabase || !user) return null;
+
+  // Enforce email confirmation before granting access to any portal/session
+  if (!isUserEmailConfirmed(user)) {
+    saveSession(null);
+    throw createEmailNotConfirmedError((user.email || '').toLowerCase(), 'signup');
+  }
 
   const { data: existingProfile, error: profileError } = await supabase
     .from('profiles')
@@ -349,9 +412,10 @@ export async function resolveSupabaseProfile(user, { allowCreateFromSignup = fal
   const meta = user.user_metadata || {};
   const pendingIntent = peekPendingOAuthIntent();
   const canCreateProfile =
-    allowCreateFromSignup ||
-    Boolean(pendingIntent?.isSignup) ||
-    meta.signup_pending_profile === true;
+    !isLoginFlow &&
+    (allowCreateFromSignup ||
+      Boolean(pendingIntent?.isSignup && pendingIntent?.origin === 'signup') ||
+      meta.signup_pending_profile === true);
 
   let profile = existingProfile || null;
 
@@ -375,11 +439,14 @@ export async function resolveSupabaseProfile(user, { allowCreateFromSignup = fal
           .catch(() => {});
       }
     } else {
-      // User exists in auth.users, but their row in public.profiles was deleted/removed.
+      // No row in public.profiles: block unregistered Login flows & admin-deleted profiles.
+      const cameFromLogin = isLoginFlow || pendingIntent?.origin === 'login';
       clearPendingOAuthIntent();
       await supabase.auth.signOut().catch(() => {});
       saveSession(null);
-      throw createProfileDeletedError();
+      throw createProfileDeletedError(
+        cameFromLogin ? UNREGISTERED_ACCOUNT_MESSAGE : PROFILE_REMOVED_MESSAGE
+      );
     }
   } else if (profile) {
     clearPendingOAuthIntent();
@@ -413,24 +480,36 @@ export async function resolveSupabaseProfile(user, { allowCreateFromSignup = fal
   };
 }
 
+let inFlightRestorePromise = null;
+
 export async function restoreSupabaseSession() {
   if (!isSupabaseConfigured || !supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  const activeSession = data?.session;
-  if (!activeSession?.user) return null;
+  if (inFlightRestorePromise) return inFlightRestorePromise;
 
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  // Never auto-enter portal if user still owes a 2FA Authenticator verification step
-  if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
-    return null;
+  inFlightRestorePromise = (async () => {
+    const { data } = await supabase.auth.getSession();
+    const activeSession = data?.session;
+    if (!activeSession?.user) return null;
+
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    // Never auto-enter portal if user still owes a 2FA Authenticator verification step
+    if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+      return null;
+    }
+
+    const profile = await resolveSupabaseProfile(activeSession.user);
+    if (!profile) return null;
+
+    const appSession = { ...profile, aal: aal?.currentLevel || 'aal1' };
+    saveSession(appSession);
+    return appSession;
+  })();
+
+  try {
+    return await inFlightRestorePromise;
+  } finally {
+    inFlightRestorePromise = null;
   }
-
-  const profile = await resolveSupabaseProfile(activeSession.user);
-  if (!profile) return null;
-
-  const appSession = { ...profile, aal: aal?.currentLevel || 'aal1' };
-  saveSession(appSession);
-  return appSession;
 }
 
 export async function signInWithGoogle(preferredRole = 'student', { isSignup = false } = {}) {
@@ -505,7 +584,13 @@ export async function loginWithCredentials({ email, password, expectedRole }) {
     });
     if (error) {
       if (/email not confirmed/i.test(error.message || '')) {
-        throw createEmailNotConfirmedError(normalized);
+        const otpRes = await sendSignupOtpFallback(normalized).catch(() => ({ method: 'signup' }));
+        throw createEmailNotConfirmedError(normalized, otpRes.method);
+      }
+      if (/invalid login credentials/i.test(error.message || '')) {
+        throw new Error(
+          'Invalid email or password. If you have not registered yet, please create an account first.'
+        );
       }
       throw new Error(error.message || 'Unable to sign in. Check your email and password.');
     }
@@ -515,14 +600,15 @@ export async function loginWithCredentials({ email, password, expectedRole }) {
       throw new Error('Authentication did not return a valid account.');
     }
 
-    // Explicitly block unverified accounts even if provider settings ever relax
-    if (!user.email_confirmed_at && !user.confirmed_at) {
+    // Explicitly block unverified accounts and send a fresh 6-digit OTP
+    if (!isUserEmailConfirmed(user)) {
       await supabase.auth.signOut().catch(() => {});
-      throw createEmailNotConfirmedError(normalized);
+      const otpRes = await sendSignupOtpFallback(normalized).catch(() => ({ method: 'signup' }));
+      throw createEmailNotConfirmedError(normalized, otpRes.method);
     }
 
-    // Check role match before MFA prompt or session entry
-    const profile = await resolveSupabaseProfile(user);
+    // Strict public.profiles gate: blocks unregistered users from logging in
+    const profile = await resolveSupabaseProfile(user, { isLoginFlow: true });
     if (expectedRole && profile.role !== expectedRole) {
       await supabase.auth.signOut().catch(() => {});
       throw new Error(`This account belongs to the ${profile.role} portal. Switch role tab to continue.`);
@@ -579,6 +665,38 @@ export async function loginWithCredentials({ email, password, expectedRole }) {
   return session;
 }
 
+export async function sendLoginOtp({ email }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not connected yet. Add your Supabase environment keys first.');
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+    throw new Error('Please enter a valid registered email address.');
+  }
+
+  const { error } = await supabase.auth.signInWithOtp({
+    email: cleanEmail,
+    options: {
+      shouldCreateUser: false,
+    },
+  });
+
+  if (error) {
+    if (
+      /signups not allowed|user not found|not registered|no account|email.*not found|invalid/i.test(
+        error.message || ''
+      )
+    ) {
+      const err = new Error(ACCOUNT_NOT_FOUND_MESSAGE);
+      err.code = 'ACCOUNT_NOT_FOUND';
+      throw err;
+    }
+    throw new Error(error.message || 'Unable to send login OTP. Please try again.');
+  }
+
+  return { sent: true, email: cleanEmail, method: 'email' };
+}
+
 export async function verifyMfaChallenge({ factorId, code, expectedRole }) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase is not connected yet. Add your Supabase environment keys to verify 2FA.');
@@ -600,7 +718,7 @@ export async function verifyMfaChallenge({ factorId, code, expectedRole }) {
   }
 
   const { data: userData } = await supabase.auth.getUser();
-  const profile = await resolveSupabaseProfile(userData?.user);
+  const profile = await resolveSupabaseProfile(userData?.user, { isLoginFlow: true });
   if (!profile) {
     throw new Error('Unable to load verified account profile.');
   }
@@ -654,15 +772,15 @@ export async function registerAccount({
     newCompanyDomain: newCompanyDomain?.trim() || '',
   };
 
-  // Real Supabase Signup
+  // Real Supabase Signup (6-digit OTP only — no confirmation links)
   if (isSupabaseConfigured && supabase) {
+    const safeRole = sanitizeClientSignupRole(role);
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password,
       options: {
-        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         data: {
-          role,
+          role: safeRole,
           full_name: cleanName,
           name: cleanName,
           profile_id: profileId,
@@ -671,6 +789,28 @@ export async function registerAccount({
         },
       },
     });
+
+    const isAlreadyRegistered =
+      Boolean(error && /already registered|already exists|user already/i.test(error.message || '')) ||
+      (!error && Array.isArray(data?.user?.identities) && data.user.identities.length === 0);
+
+    if (isAlreadyRegistered) {
+      const otpRes = await sendSignupOtpFallback(cleanEmail);
+      return {
+        requiresEmailConfirmation: true,
+        email: cleanEmail,
+        otpMethod: otpRes.method,
+        isExistingAccount: true,
+        isNewSignup: false,
+        pendingName: cleanName,
+        pendingRole: safeRole,
+        pendingProfileId: profileId,
+        pendingCompanyId: targetCompanyId,
+        extra,
+        message: `A fresh 6-digit OTP code has been sent to ${cleanEmail}. Enter it below to continue.`,
+      };
+    }
+
     if (error) {
       throw new Error(error.message || 'Unable to create account.');
     }
@@ -679,13 +819,21 @@ export async function registerAccount({
       return {
         requiresEmailConfirmation: true,
         email: cleanEmail,
-        message: 'Check your email inbox to confirm your account, then sign in.',
+        otpMethod: 'signup',
+        isExistingAccount: false,
+        isNewSignup: true,
+        pendingName: cleanName,
+        pendingRole: safeRole,
+        pendingProfileId: profileId,
+        pendingCompanyId: targetCompanyId,
+        extra,
+        message: `We sent a 6-digit OTP code to ${cleanEmail}. Enter it below to verify your account.`,
       };
     }
 
     await upsertUserProfileAndRole({
       user: data.user,
-      role,
+      role: safeRole,
       fullName: cleanName,
       profileId,
       companyId: targetCompanyId,
@@ -807,46 +955,101 @@ export async function resendVerificationEmail(email) {
   }
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail) {
-    throw new Error('Missing email address to resend verification.');
+    throw new Error('Missing email address to resend OTP.');
   }
-  const { error } = await supabase.auth.resend({
-    type: 'signup',
-    email: cleanEmail,
-    options: {
-      emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-    },
-  });
-  if (error) {
-    throw new Error(error.message || 'Unable to resend verification email. Try again in a minute.');
-  }
-  return true;
+  return sendSignupOtpFallback(cleanEmail);
 }
 
-export async function verifyEmailOtpCode({ email, code, expectedRole }) {
+export async function verifyEmailOtpCode({
+  email,
+  code,
+  expectedRole,
+  otpMethod = 'signup',
+  pendingProfile = null,
+  isLoginFlow = false,
+}) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase is not connected yet.');
   }
   const cleanEmail = (email || '').trim().toLowerCase();
   const cleanCode = sanitizeTotpCode(code);
-  if (cleanCode.length !== 6) {
-    throw new Error('Enter the 6-digit verification code from your email.');
+  if (!cleanEmail) {
+    throw new Error('Missing email address for OTP verification.');
   }
-  const { data, error } = await supabase.auth.verifyOtp({
+  if (cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit OTP code sent to your email.');
+  }
+
+  const primaryType = otpMethod === 'email' ? 'email' : 'signup';
+  const secondaryType = primaryType === 'signup' ? 'email' : 'signup';
+
+  let verifyResult = await supabase.auth.verifyOtp({
     email: cleanEmail,
     token: cleanCode,
-    type: 'signup',
+    type: primaryType,
   });
-  if (error) {
-    throw new Error(error.message || 'Invalid or expired verification code.');
+
+  if (verifyResult.error || !verifyResult.data?.user) {
+    const fallbackResult = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanCode,
+      type: secondaryType,
+    });
+    if (!fallbackResult.error && fallbackResult.data?.user) {
+      verifyResult = fallbackResult;
+    }
   }
-  const user = data?.user;
+
+  if (verifyResult.error) {
+    throw new Error(verifyResult.error.message || 'Invalid or expired 6-digit OTP code.');
+  }
+
+  const user = verifyResult.data?.user;
   if (!user) {
     throw new Error('Verification succeeded, but please sign in to continue.');
   }
+
+  const cameFromLogin = Boolean(isLoginFlow || pendingProfile?.isLoginFlow);
+  const allowCreate =
+    !cameFromLogin &&
+    (user.user_metadata?.signup_pending_profile === true ||
+      Boolean(pendingProfile?.isNewSignup));
+
+  if (allowCreate) {
+    const selectedRole = sanitizeClientSignupRole(
+      pendingProfile?.role || user.user_metadata?.role || expectedRole || 'student'
+    );
+    const fullName =
+      String(
+        pendingProfile?.fullName ||
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          ''
+      ).trim() || deriveNameFromEmail(cleanEmail);
+
+    const { data: existingRow } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!existingRow) {
+      await upsertUserProfileAndRole({
+        user,
+        role: selectedRole,
+        fullName,
+        profileId: pendingProfile?.profileId || user.user_metadata?.profile_id || null,
+        companyId: pendingProfile?.companyId || user.user_metadata?.company_id || null,
+      });
+    }
+  }
+
   const profile = await resolveSupabaseProfile(user, {
-    allowCreateFromSignup: user.user_metadata?.signup_pending_profile === true,
+    allowCreateFromSignup: allowCreate,
+    isLoginFlow: cameFromLogin,
   });
-  if (expectedRole && profile.role !== expectedRole) {
+
+  if (!pendingProfile?.isExistingAccount && expectedRole && profile.role !== expectedRole) {
     await supabase.auth.signOut().catch(() => {});
     throw new Error(`This account belongs to the ${profile.role} portal.`);
   }
