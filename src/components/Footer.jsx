@@ -123,7 +123,7 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
                 { label: 'GitHub', href: 'https://github.com/mohamedameer-19/Jb-Internship-Portal', Icon: Github },
                 { label: 'LinkedIn', href: 'https://www.linkedin.com', Icon: Linkedin },
                 { label: 'X / Twitter', href: 'https://x.com', Icon: Twitter },
-                { label: 'Website', href: 'https://thiranx-portal.vercel.app', Icon: Globe },
+                { label: 'Website', href: 'https://thiran-x-weld.vercel.app/', Icon: Globe },
               ].map(({ label, href, Icon }) => (
                 <a
                   key={label}
@@ -141,7 +141,19 @@ export default function Footer({ onNavigate, companiesCount, activeRolesCount })
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-indigo-100 pt-5 text-[11px] text-[#64748B] sm:flex-row sm:items-center">
+        <div className="mt-8 rounded-2xl border border-indigo-200/55 bg-white/10 p-4 text-xs text-[#334155]">
+          <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+            Google APIs Compliance &amp; Data Use
+          </p>
+          <p className="mt-1.5 leading-relaxed">
+            Thiran X uses Google Sign-In strictly for secure user authentication and profile
+            identification. Thiran X complies with the Google APIs Terms of Service and Google API
+            Services User Data Policy, and does not generate, process, or facilitate non-consensual
+            intimate imagery (NCII) or harmful AI content.
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-indigo-100 pt-5 text-[11px] text-[#64748B] sm:flex-row sm:items-center">
           <p>© 2026 THIRAN X — Your Success Starts Here.</p>
           <p>OPPORTUNITY · SKILLS · PEOPLE · A BRIGHTER TOMORROW</p>
         </div>

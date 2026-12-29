@@ -650,9 +650,9 @@ export default function LandingHome({
                 What Thiran X Does for Students &amp; Job Seekers
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#475569] sm:text-sm">
-                Thiran X is a career portal built for students and job seekers offering verified job
-                and internship listings, fake company verification checks, resume-based skill-gap
-                analysis, and end-to-end application tracking.
+                Thiran X is a skill-matching and verified job and internship portal connecting
+                students and job seekers with verified employers—offering fake company verification
+                checks, resume-based skill-gap analysis, and end-to-end application tracking.
               </p>
             </div>
             <button
@@ -723,11 +723,10 @@ export default function LandingHome({
                 <span id="google-data-notice-title">Sign-In &amp; Google User Data Transparency</span>
               </div>
               <p className="text-xs leading-relaxed text-[#334155] sm:text-sm">
-                Thiran X uses Google Sign-In to verify your identity and requests access only to
-                your basic profile information (name, email address, and profile picture) to create
-                your candidate account, personalize job and internship matches, and manage your
-                applications. Your data is stored securely via Supabase and is never sold or shared
-                with third parties.
+                Thiran X uses Google Sign-In strictly for secure user authentication and profile
+                identification. Thiran X complies with the Google APIs Terms of Service and Google
+                API Services User Data Policy, and does not generate, process, or facilitate
+                non-consensual intimate imagery (NCII) or harmful AI content.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -755,8 +754,21 @@ export default function LandingHome({
       </div>
 
       {/* Public Landing Page Footer */}
-      <footer className="rounded-3xl border border-white/45 bg-transparent backdrop-blur-[3px]">
-        <div className="flex flex-col gap-4 px-5 py-6 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <footer className="space-y-4 rounded-3xl border border-white/45 bg-transparent px-5 py-6 backdrop-blur-[3px] sm:px-8">
+        {/* Google APIs Compliance & Data Use Disclosure */}
+        <div className="rounded-2xl border border-indigo-200/55 bg-white/10 p-4 text-xs text-[#334155]">
+          <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+            Google APIs Compliance &amp; Data Use
+          </p>
+          <p className="mt-1.5 leading-relaxed">
+            Thiran X uses Google Sign-In strictly for secure user authentication and profile
+            identification. Thiran X complies with the Google APIs Terms of Service and Google API
+            Services User Data Policy, and does not generate, process, or facilitate non-consensual
+            intimate imagery (NCII) or harmful AI content.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-4 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <img
@@ -772,7 +784,7 @@ export default function LandingHome({
               </p>
             </div>
             <p className="text-[11px] text-[#475569]">
-              © 2026 Thiran X · Verified jobs, internships, skill-gap analysis &amp; application tracking.
+              © 2026 Thiran X · Skill-matching &amp; verified job/internship portal connecting students and job seekers with verified employers.
             </p>
           </div>
           <nav aria-label="Footer legal and info links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#334155]">
@@ -812,7 +824,7 @@ export default function LandingHome({
                 e.preventDefault();
                 onNavigate('terms');
               }}
-              className="transition-colors hover:text-[#4F46E5]"
+              className="font-bold text-[#4F46E5] underline-offset-2 hover:underline"
             >
               Terms of Service
             </a>

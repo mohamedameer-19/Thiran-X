@@ -924,118 +924,357 @@ export function ContactUsPage({ onSubmitContact }) {
   );
 }
 
-export function LegalPage({ type }) {
+export function LegalPage({ type, onNavigate }) {
   const isPrivacy = type === 'privacy';
+
+  const handleLink = (e, target) => {
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(target);
+    }
+  };
+
   if (!isPrivacy) {
     return (
-      <div className="mx-auto my-6 max-w-3xl space-y-5 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-8">
-        <div className="space-y-1.5">
-          <h1 className="font-display text-2xl font-extrabold text-[var(--text-main)] sm:text-3xl">
-            Thiran X Terms and Conditions
+      <article className="mx-auto my-6 max-w-3xl space-y-6 rounded-3xl border border-white/55 bg-white/15 p-6 shadow-[0_14px_34px_-16px_rgba(79,70,229,0.16)] backdrop-blur-md sm:p-10">
+        <header className="space-y-2 border-b border-indigo-200/60 pb-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+            Public Legal Notice
+          </p>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
+            Terms &amp; Conditions — Thiran X
           </h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Effective Date: December 2026 ·{' '}
+          <p className="text-xs text-[#475569]">
+            Last Updated: December 2026 · Applies to{' '}
             <a
               href="https://thiran-x-weld.vercel.app/"
-              className="font-semibold text-[var(--accent-text)] hover:underline"
+              className="font-semibold text-[#4F46E5] hover:underline"
             >
               https://thiran-x-weld.vercel.app/
             </a>
           </p>
-        </div>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          All recruiters publishing openings on Thiran X must represent genuine corporate domains,
-          disclose accurate stipend or unpaid internship conditions, and honor posted deadlines.
-          Fraudulent or deposit-seeking postings are immediately suspended by Admin moderation.
-        </p>
-      </div>
+        </header>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            1. Acceptance of Terms
+          </h2>
+          <p className="text-sm leading-relaxed text-[#334155]">
+            By accessing or using Thiran X (
+            <a
+              href="https://thiran-x-weld.vercel.app/"
+              className="font-semibold text-[#4F46E5] hover:underline"
+            >
+              https://thiran-x-weld.vercel.app/
+            </a>
+            ), you agree to comply with these Terms &amp; Conditions. Public browsing is open to all
+            visitors; signing in is required only to save profile skills, apply for listings, or
+            post verified opportunities.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            2. Platform Role &amp; Opportunity Verification
+          </h2>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#334155]">
+            <li>
+              Thiran X aggregates and displays job and internship listings with automated
+              verification indicators (such as ISO certification status, government/StartupTN
+              registration, and official company profile checks) and automatically hides expired or
+              flagged listings.
+            </li>
+            <li>
+              Recruiters and organizations publishing listings on Thiran X must represent genuine
+              corporate domains, provide accurate stipend or salary terms, honor posted deadlines,
+              and never request deposits or fees from applicants.
+            </li>
+            <li>
+              Listings flagged as misleading, expired, or non-compliant are hidden from the public
+              feed and subject to removal under platform moderation.
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-2 rounded-2xl border border-indigo-300/50 bg-white/20 p-4 sm:p-5">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            3. Google APIs Compliance &amp; Data Use
+          </h2>
+          <p className="text-sm leading-relaxed text-[#334155]">
+            Thiran X uses Google Sign-In strictly for secure user authentication and profile
+            identification. Thiran X complies with the Google APIs Terms of Service and Google API
+            Services User Data Policy, and does not generate, process, or facilitate non-consensual
+            intimate imagery (NCII) or harmful AI content.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            4. Acceptable Use &amp; Account Security
+          </h2>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#334155]">
+            <li>
+              You agree not to submit fraudulent applications, impersonate another person or
+              organization, scrape or disrupt platform services, or upload unlawful, abusive, or
+              harmful content.
+            </li>
+            <li>
+              You are responsible for safeguarding your account credentials and may enable optional
+              two-factor authentication (TOTP) or revoke Google Sign-In access at any time from{' '}
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#4F46E5] hover:underline"
+              >
+                myaccount.google.com/permissions
+              </a>
+              .
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            5. Skill-Gap Matching &amp; Application Disclaimer
+          </h2>
+          <p className="text-sm leading-relaxed text-[#334155]">
+            Skill-Gap Analysis, match percentages, and trust scores are provided as informational
+            guidance to help students and job seekers discover relevant roles. Final hiring
+            decisions, interview schedules, and employment offers are solely determined by the
+            respective employers.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            6. Technical Infrastructure &amp; Privacy
+          </h2>
+          <p className="text-sm leading-relaxed text-[#334155]">
+            Thiran X is built with React, hosted over HTTPS on Vercel, and powered by Supabase
+            (PostgreSQL and Auth) with Row-Level Security (RLS) policies. Your use of the platform
+            is also governed by our{' '}
+            <a
+              href="/privacy"
+              onClick={(e) => handleLink(e, 'privacy')}
+              className="font-semibold text-[#4F46E5] hover:underline"
+            >
+              Privacy Policy
+            </a>
+            .
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
+            7. Contact &amp; Updates
+          </h2>
+          <p className="text-sm leading-relaxed text-[#334155]">
+            We may update these Terms &amp; Conditions periodically to reflect platform improvements
+            or compliance updates. For questions, listing reports, or account deletion requests,
+            contact the Thiran X team at{' '}
+            <a
+              href="mailto:mohamedameer93616326@gmail.com"
+              className="font-semibold text-[#4F46E5] hover:underline"
+            >
+              mohamedameer93616326@gmail.com
+            </a>
+            .
+          </p>
+        </section>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-200/60 pt-4 text-xs text-[#475569]">
+          <a
+            href="/"
+            onClick={(e) => handleLink(e, 'home')}
+            className="font-semibold text-[#0F172A] hover:text-[#4F46E5] hover:underline"
+          >
+            ← Back to Thiran X Home
+          </a>
+          <a
+            href="/privacy"
+            onClick={(e) => handleLink(e, 'privacy')}
+            className="font-bold text-[#4F46E5] hover:underline"
+          >
+            View Privacy Policy →
+          </a>
+        </footer>
+      </article>
     );
   }
 
   return (
-    <article className="mx-auto my-6 max-w-3xl space-y-6 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 sm:p-10">
-      <header className="space-y-2 border-b border-[var(--border-color)] pb-5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
+    <article className="mx-auto my-6 max-w-3xl space-y-6 rounded-3xl border border-white/55 bg-white/15 p-6 shadow-[0_14px_34px_-16px_rgba(79,70,229,0.16)] backdrop-blur-md sm:p-10">
+      <header className="space-y-2 border-b border-indigo-200/60 pb-5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
           Public Legal Notice
         </p>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-main)] sm:text-3xl">
-          Thiran X Privacy Policy
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
+          Privacy Policy — Thiran X
         </h1>
-        <p className="text-xs text-[var(--text-secondary)]">
-          Last updated: December 2026 · Applies to{' '}
+        <p className="text-xs text-[#475569]">
+          Last Updated: December 2026 · Applies to{' '}
           <a
             href="https://thiran-x-weld.vercel.app/"
-            className="font-semibold text-[var(--accent-text)] hover:underline"
+            className="font-semibold text-[#4F46E5] hover:underline"
           >
             https://thiran-x-weld.vercel.app/
           </a>
         </p>
       </header>
 
-      <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-        Thiran X respects your privacy and is committed to protecting the personal information you
-        share when using our job and internship portal. This Privacy Policy explains what data we
-        collect, how we use it, how it is stored, and how you can request deletion.
-      </p>
-
       <section className="space-y-2">
-        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
-          1. Information Collected
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          1. Overview &amp; Platform Purpose
         </h2>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          When you sign in or create an account using Google Sign-In, we receive your{' '}
-          <strong className="text-[var(--text-main)]">name</strong>,{' '}
-          <strong className="text-[var(--text-main)]">email address</strong>, and{' '}
-          <strong className="text-[var(--text-main)]">profile picture</strong>. If you complete a
-          candidate or recruiter profile, we also store the academic, skills, company, and
-          application details you voluntarily submit.
+        <p className="text-sm leading-relaxed text-[#334155]">
+          Thiran X (&ldquo;we,&rdquo; &ldquo;our,&rdquo; or &ldquo;the Platform&rdquo;),
+          accessible at{' '}
+          <a
+            href="https://thiran-x-weld.vercel.app/"
+            className="font-semibold text-[#4F46E5] hover:underline"
+          >
+            https://thiran-x-weld.vercel.app/
+          </a>
+          , is a verified job and internship discovery portal connecting students and job seekers
+          with verified employers. This Privacy Policy explains how we collect, use, store, and
+          protect your personal data when you browse opportunities or sign in.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
-          2. Purpose of Use
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          2. Information We Collect
         </h2>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          We use your information strictly for{' '}
-          <strong className="text-[var(--text-main)]">account creation</strong>,{' '}
-          <strong className="text-[var(--text-main)]">user authentication</strong> (including
-          optional two-factor verification), and{' '}
-          <strong className="text-[var(--text-main)]">displaying user profiles</strong> within the
-          Thiran X job and internship portal so candidates and recruiters can connect.
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#334155]">
+          <li>
+            <strong className="text-[#0F172A]">Public Browsing Data:</strong> Visitors can browse
+            public job and internship listings, company verification details, and platform
+            information without creating an account or providing personal data.
+          </li>
+          <li>
+            <strong className="text-[#0F172A]">Google Account Authentication Data:</strong> When
+            you choose to sign in using Google Sign-In, we receive basic profile information
+            authorized by you—specifically your name, email address, and profile avatar—strictly for
+            account creation, authentication, and session management.
+          </li>
+          <li>
+            <strong className="text-[#0F172A]">Candidate Profile &amp; Application Data:</strong> If
+            you complete your profile, check skill-gap eligibility, or apply to an opportunity, we
+            store your selected skills, application records, and voluntary profile inputs in our
+            secure database.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          3. How We Use Your Information
+        </h2>
+        <p className="text-sm leading-relaxed text-[#334155]">
+          We use collected data strictly to:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#334155]">
+          <li>Authenticate your account securely via Google OAuth and Supabase Auth.</li>
+          <li>Match your listed skills against opportunity requirements (Skill-Gap Analysis).</li>
+          <li>Track and display your submitted job or internship applications.</li>
+          <li>Maintain platform integrity, prevent fraudulent listings, and improve user experience.</li>
+        </ul>
+        <p className="text-sm font-medium leading-relaxed text-[#0F172A]">
+          We do not sell, rent, or trade your personal information to third parties or advertisers.
+        </p>
+      </section>
+
+      <section className="space-y-2 rounded-2xl border border-indigo-300/50 bg-white/20 p-4 sm:p-5">
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          4. Google API Services User Data Policy &amp; Compliance
+        </h2>
+        <p className="text-sm leading-relaxed text-[#334155]">
+          Thiran X&rsquo;s use and transfer of information received from Google APIs adheres
+          strictly to the Google API Services User Data Policy, including the Limited Use
+          requirements, as well as the Google APIs Terms of Service:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#334155]">
+          <li>
+            Google Sign-In data is used exclusively to authenticate users and display basic profile
+            identity within Thiran X.
+          </li>
+          <li>
+            Thiran X does not use Google APIs or user data for advertising, unauthorized data
+            harvesting, or generating/processing non-consensual intimate imagery (NCII) or harmful
+            AI content.
+          </li>
+        </ul>
+        <p className="pt-1 text-sm leading-relaxed text-[#334155]">
+          Thiran X uses Google Sign-In strictly for secure user authentication and profile
+          identification. Thiran X complies with the Google APIs Terms of Service and Google API
+          Services User Data Policy, and does not generate, process, or facilitate non-consensual
+          intimate imagery (NCII) or harmful AI content.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
-          3. Data Storage &amp; Third-Party Services
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          5. Data Storage &amp; Security
         </h2>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          Authentication and database services are managed securely via{' '}
-          <strong className="text-[var(--text-main)]">Supabase</strong>, and the web application is
-          hosted on <strong className="text-[var(--text-main)]">Vercel</strong>. Your personal data
-          is <strong className="text-[var(--text-main)]">never sold</strong> or shared with third
-          parties for advertising or marketing purposes.
+        <p className="text-sm leading-relaxed text-[#334155]">
+          User authentication and application data are stored using Supabase (PostgreSQL) with
+          Row-Level Security (RLS) policies and served over encrypted HTTPS connections via Vercel.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-lg font-bold text-[var(--text-main)]">
-          4. Data Retention &amp; Deletion
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          6. Your Rights &amp; Data Deletion
         </h2>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          We retain your account information only for as long as your Thiran X account remains
-          active or as needed to provide our portal services. You may request complete account and
-          personal data deletion at any time by emailing{' '}
+        <p className="text-sm leading-relaxed text-[#334155]">
+          You may view, update, or request deletion of your profile and application records at any
+          time, or revoke Thiran X&rsquo;s access from your Google Account security settings (
+          <a
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-[#4F46E5] hover:underline"
+          >
+            myaccount.google.com/permissions
+          </a>
+          ).
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+          7. Contact Us
+        </h2>
+        <p className="text-sm leading-relaxed text-[#334155]">
+          For privacy inquiries or data deletion requests, contact the Thiran X developer team via
+          our official support email:{' '}
           <a
             href="mailto:mohamedameer93616326@gmail.com"
-            className="font-semibold text-[var(--accent-text)] hover:underline"
+            className="font-semibold text-[#4F46E5] hover:underline"
           >
             mohamedameer93616326@gmail.com
           </a>
           .
         </p>
       </section>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-200/60 pt-4 text-xs text-[#475569]">
+        <a
+          href="/"
+          onClick={(e) => handleLink(e, 'home')}
+          className="font-semibold text-[#0F172A] hover:text-[#4F46E5] hover:underline"
+        >
+          ← Back to Thiran X Home
+        </a>
+        <a
+          href="/terms"
+          onClick={(e) => handleLink(e, 'terms')}
+          className="font-bold text-[#4F46E5] hover:underline"
+        >
+          View Terms &amp; Conditions →
+        </a>
+      </footer>
     </article>
   );
 }

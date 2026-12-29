@@ -378,6 +378,19 @@ export default function AuthViews({
       <div className="glass-panel grid grid-cols-1 gap-8 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
         {/* Left Brand Context */}
         <div className="space-y-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/assets/aistudio/Logo_35f6bb7e.png"
+              alt="THIRAN X logo"
+              className="h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_6px_18px_-4px_rgba(124,58,237,0.38)]"
+            />
+            <span className="font-display text-xl font-extrabold tracking-tight text-[#0F172A]">
+              THIRAN{' '}
+              <span className="bg-gradient-to-br from-[#812BFF] via-[#4F46E5] to-[#06B6D4] bg-clip-text text-transparent">
+                X
+              </span>
+            </span>
+          </div>
           <div className="status-accent inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider">
             <ShieldCheck className="h-3.5 w-3.5" /> Role-Based Portal Access
           </div>
@@ -1148,11 +1161,10 @@ export default function AuthViews({
           )}
 
           <p className="mt-5 border-t border-[var(--border-color)] pt-3.5 text-center text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            Thiran X uses Google Sign-In to verify your identity and requests access only to your
-            basic profile information (name, email address, and profile picture) to create your
-            candidate account, personalize job and internship matches, and manage your applications.
-            Your data is stored securely via Supabase and is never sold or shared with third
-            parties.
+            Thiran X uses Google Sign-In strictly for secure user authentication and profile
+            identification. Thiran X complies with the Google APIs Terms of Service and Google API
+            Services User Data Policy, and does not generate, process, or facilitate non-consensual
+            intimate imagery (NCII) or harmful AI content.
           </p>
 
           <div className="mt-2.5 flex items-center justify-center gap-3 text-[11px] text-[var(--text-secondary)]">

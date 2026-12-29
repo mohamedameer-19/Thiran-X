@@ -1466,7 +1466,9 @@ export default function App() {
 
         {page === 'contact' && <ContactUsPage onSubmitContact={handleSubmitContact} />}
 
-        {(page === 'privacy' || page === 'terms') && <LegalPage type={page} />}
+        {(page === 'privacy' || page === 'terms') && (
+          <LegalPage type={page} onNavigate={navigate} />
+        )}
 
         {(page === 'login' || page === 'signup' || page === 'forgot-password') && (
           <AuthViews
@@ -1498,7 +1500,7 @@ export default function App() {
         </div>
       </main>
 
-      {page === 'about' && (
+      {['about', 'contact', 'privacy', 'terms'].includes(page) && (
         <Footer
           onNavigate={navigate}
           companiesCount={verifiedCompaniesCount}
