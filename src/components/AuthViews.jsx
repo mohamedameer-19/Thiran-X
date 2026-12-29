@@ -75,6 +75,7 @@ export default function AuthViews({
   onClearInitialOtpEmail,
 }) {
   const [role, setRole] = useState('student');
+  const [signupRoleSelected, setSignupRoleSelected] = useState(false);
   const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'otp'
   const [suggestSignup, setSuggestSignup] = useState(false);
   const [email, setEmail] = useState('');
@@ -195,14 +196,19 @@ export default function AuthViews({
     setError('');
     setSuccessMsg('');
     setGoogleOAuthUrl('');
+    const isRegister = mode === 'signup';
+    if (isRegister && !signupRoleSelected) {
+      setError('Please select a role (Student or Recruiter) above before clicking "Sign up with Google".');
+      return;
+    }
     setGoogleLoading(true);
     window.clearTimeout(window.__thiranxGoogleResetTimer);
     window.__thiranxGoogleResetTimer = window.setTimeout(() => setGoogleLoading(false), 2500);
     try {
       onClearExternalError?.();
-      const isRegister = mode === 'signup';
-      setAuthIntent(isRegister ? 'register' : 'login', role);
-      const result = await signInWithGoogle(role, { isSignup: isRegister });
+      const selectedRole = role === 'recruiter' ? 'recruiter' : 'student';
+      setAuthIntent(isRegister ? 'register' : 'login', selectedRole);
+      const result = await signInWithGoogle(selectedRole, { isSignup: isRegister });
       if (result?.blockedInIframe && result?.url) {
         window.clearTimeout(window.__thiranxGoogleResetTimer);
         setGoogleLoading(false);
@@ -599,36 +605,47 @@ export default function AuthViews({
         {/* Right Form Surface */}
         <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-lg sm:p-7">
           {mode !== 'forgot-password' && !mfaChallenge && !showOtpBox && (
-            <div
-              className={`mb-5 grid gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 ${
-                mode === 'signup' ? 'grid-cols-2' : 'grid-cols-3'
-              }`}
-            >
-              {(mode === 'signup'
-                ? ROLE_OPTIONS.filter((r) => r.id !== 'admin')
-                : ROLE_OPTIONS
-              ).map((r) => {
-                const Icon = r.icon;
-                const active = role === r.id;
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      setRole(r.id);
-                      setError('');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-[var(--accent)] font-bold text-[var(--accent-ink)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-main)]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {r.label}
-                  </button>
-                );
-              })}
+            <div className="mb-5 space-y-1.5">
+              {mode === 'signup' && (
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Select your role{' '}
+                  <span className={signupRoleSelected ? 'text-emerald-700' : 'text-[var(--accent-text)]'}>
+                    ({signupRoleSelected ? `${role === 'recruiter' ? 'Recruiter' : 'Student'} selected` : 'required for Google sign-up'})
+                  </span>
+                </p>
+              )}
+              <div
+                className={`grid gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1 ${
+                  mode === 'signup' ? 'grid-cols-2' : 'grid-cols-3'
+                }`}
+              >
+                {(mode === 'signup'
+                  ? ROLE_OPTIONS.filter((r) => r.id !== 'admin')
+                  : ROLE_OPTIONS
+                ).map((r) => {
+                  const Icon = r.icon;
+                  const active = mode === 'signup' ? signupRoleSelected && role === r.id : role === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setRole(r.id);
+                        if (mode === 'signup') setSignupRoleSelected(true);
+                        setError('');
+                      }}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-[var(--accent)] font-bold text-[var(--accent-ink)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -936,7 +953,7 @@ export default function AuthViews({
                     className="btn-press flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-color)] bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-violet-400/70 hover:bg-white disabled:opacity-60"
                   >
                     <GoogleMark />
-                    <span>Continue with Google</span>
+                    <span>Sign in with Google</span>
                   </button>
 
                   {googleOAuthUrl && (

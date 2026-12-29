@@ -364,13 +364,15 @@ export async function startGoogleSignIn() {
 
   try {
     localStorage.setItem('auth_intent', 'login');
-    localStorage.setItem('selected_role', 'student');
+    localStorage.removeItem('selected_role');
   } catch {
     // ignore storage restrictions
   }
 
   const redirectTo =
-    typeof window !== 'undefined' ? window.location.origin : undefined;
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/auth/callback?intent=login`
+      : undefined;
 
   if (isEmbeddedIframe()) {
     const { data, error } = await supabase.auth.signInWithOAuth({

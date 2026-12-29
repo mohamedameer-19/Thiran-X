@@ -295,7 +295,7 @@ export function setAuthIntent(intent, role = 'student') {
     if (safeIntent === 'register') {
       localStorage.setItem(SELECTED_ROLE_KEY, safeRole);
     } else {
-      localStorage.setItem(SELECTED_ROLE_KEY, safeRole);
+      localStorage.removeItem(SELECTED_ROLE_KEY);
     }
   } catch {
     // ignore storage errors
