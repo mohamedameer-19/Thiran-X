@@ -950,7 +950,7 @@ export async function updateProfileDisplayName(user, newName) {
   }
 
   if (lastErr) {
-    throw new Error(lastErr.message || 'Unable to update your profile name.');
+    throw new Error(`Profile update failed: ${lastErr.message || 'Unable to update your profile name.'}`);
   }
   if (!updatedRow) {
     const err = new Error('Your account profile was removed or deactivated.');
@@ -965,7 +965,7 @@ export async function updateProfileDisplayName(user, newName) {
     },
   });
   if (authUpdateErr) {
-    throw new Error(authUpdateErr.message || 'Profile saved, but failed to refresh account name.');
+    throw new Error(`Auth name update failed: ${authUpdateErr.message || 'Failed to update account name.'}`);
   }
 
   return {
@@ -1025,7 +1025,6 @@ export async function updateCandidateProfile(
     ? [
         { ...basePatch, full_name: cleanName },
         { ...basePatch, name: cleanName },
-        basePatch,
       ]
     : [basePatch];
 
@@ -1052,7 +1051,7 @@ export async function updateCandidateProfile(
   }
 
   if (lastError) {
-    throw new Error(lastError.message || 'Failed to update profile.');
+    throw new Error(`Profile update failed: ${lastError.message || 'Failed to update profile.'}`);
   }
 
   if (!updated) {
@@ -1070,7 +1069,7 @@ export async function updateCandidateProfile(
       },
     });
     if (authUpdateErr) {
-      throw new Error(authUpdateErr.message || 'Profile saved, but failed to update auth display name.');
+      throw new Error(`Auth name update failed: ${authUpdateErr.message || 'Failed to update auth display name.'}`);
     }
     updatedAuthUser = authUpdateData?.user || {
       ...user,

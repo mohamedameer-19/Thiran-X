@@ -303,6 +303,8 @@ export function StudentProfileLab({ student, onUpdateStudent, jobs, companies, o
   const [targetJobId, setTargetJobId] = useState(jobs[0]?.job_id || '');
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(student.name || '');
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState('');
 
   useEffect(() => {
     if (!editingName) {
@@ -310,15 +312,28 @@ export function StudentProfileLab({ student, onUpdateStudent, jobs, companies, o
     }
   }, [student.name, editingName]);
 
-  const handleSaveName = () => {
+  const handleSaveName = async () => {
     const clean = nameDraft.trim();
     if (clean.length < 2) {
+      setNameError('Full name must be at least 2 characters.');
       onNotify?.('Full name must be at least 2 characters.');
       return;
     }
-    setEditingName(false);
-    if (clean !== student.name) {
-      onUpdateStudent({ ...student, name: clean });
+    setNameError('');
+    if (clean === student.name) {
+      setEditingName(false);
+      return;
+    }
+    setSavingName(true);
+    try {
+      await onUpdateStudent({ ...student, name: clean });
+      setEditingName(false);
+    } catch (err) {
+      const msg = err?.message || 'Unable to save your name.';
+      setNameError(msg);
+      onNotify?.(msg);
+    } finally {
+      setSavingName(false);
     }
   };
 
@@ -423,42 +438,55 @@ export function StudentProfileLab({ student, onUpdateStudent, jobs, companies, o
                   )}
                 </div>
                 {editingName ? (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      autoFocus
-                      value={nameDraft}
-                      onChange={(e) => setNameDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSaveName();
-                        } else if (e.key === 'Escape') {
+                  <div className="mt-1 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        autoFocus
+                        disabled={savingName}
+                        value={nameDraft}
+                        onChange={(e) => {
+                          setNameDraft(e.target.value);
+                          setNameError('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveName();
+                          } else if (e.key === 'Escape') {
+                            setNameDraft(student.name || '');
+                            setNameError('');
+                            setEditingName(false);
+                          }
+                        }}
+                        className="min-w-0 flex-1 rounded-xl border border-[var(--accent)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-main)] focus:outline-none disabled:opacity-60"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingName}
+                        onClick={handleSaveName}
+                        aria-label="Save full name"
+                        className="btn-accent rounded-xl px-2.5 py-2 text-xs font-bold disabled:opacity-60"
+                      >
+                        {savingName ? 'Saving...' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingName}
+                        onClick={() => {
                           setNameDraft(student.name || '');
+                          setNameError('');
                           setEditingName(false);
-                        }
-                      }}
-                      className="min-w-0 flex-1 rounded-xl border border-[var(--accent)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-main)] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveName}
-                      aria-label="Save full name"
-                      className="btn-accent rounded-xl px-2.5 py-2 text-xs font-bold"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameDraft(student.name || '');
-                        setEditingName(false);
-                      }}
-                      aria-label="Cancel name edit"
-                      className="btn-secondary rounded-xl px-2 py-2 text-xs font-semibold"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
+                        }}
+                        aria-label="Cancel name edit"
+                        className="btn-secondary rounded-xl px-2 py-2 text-xs font-semibold disabled:opacity-60"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {nameError && (
+                      <p className="text-[11px] font-semibold text-rose-600">{nameError}</p>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-1 flex items-center justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] px-3 py-2 text-sm font-semibold text-[var(--text-main)]">

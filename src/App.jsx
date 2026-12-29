@@ -459,9 +459,12 @@ export default function App() {
     if (loadedProfile) {
       const profName = (loadedProfile.full_name || loadedProfile.name || '').trim();
       if (profName) {
+        syncProfileIdentityIntoState(loadedProfile, null);
         setSession((prev) => {
-          if (!prev || prev.name === profName) return prev;
-          const updated = { ...prev, name: profName, role: loadedProfile.role || prev.role };
+          if (!prev) return prev;
+          const nextRole = loadedProfile.role || prev.role;
+          if (prev.name === profName && prev.role === nextRole) return prev;
+          const updated = { ...prev, name: profName, role: nextRole };
           saveSession(updated);
           return updated;
         });
@@ -640,6 +643,15 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const authoritativeDisplayName = (
+    candidateProfile?.full_name ||
+    candidateProfile?.name ||
+    session?.name ||
+    authUser?.user_metadata?.full_name ||
+    authUser?.user_metadata?.name ||
+    ''
+  ).trim();
+
   const activeStudent = useMemo(() => {
     if (!session || session.role !== 'student') return null;
     const match = students.find(
@@ -647,11 +659,15 @@ export default function App() {
         s.student_id === session.profile_id ||
         s.email?.toLowerCase() === session.email?.toLowerCase()
     );
-    if (match) return match;
+    if (match) {
+      return authoritativeDisplayName && match.name !== authoritativeDisplayName
+        ? { ...match, name: authoritativeDisplayName }
+        : match;
+    }
     const today = new Date().toISOString().slice(0, 10);
     return {
       student_id: session.profile_id,
-      name: session.name,
+      name: authoritativeDisplayName || session.name,
       email: session.email,
       degree: 'B.Tech Computer Science',
       cgpa: 8.0,
@@ -664,7 +680,7 @@ export default function App() {
       resume_updated: today,
       status: 'Active',
     };
-  }, [session, students]);
+  }, [session, students, authoritativeDisplayName]);
 
   const activeRecruiter = useMemo(() => {
     if (!session || session.role !== 'recruiter') return null;
@@ -1005,30 +1021,35 @@ export default function App() {
 
   const handleUpdateStudent = async (updatedStudent) => {
     const prevStudent = students.find((s) => s.student_id === updatedStudent.student_id);
+    const newName = String(updatedStudent.name || '').trim();
+    const prevName = String(prevStudent?.name || authoritativeDisplayName || '').trim();
+
+    if (authUser && newName.length >= 2 && newName !== prevName) {
+      try {
+        const { profile: updatedProfile, authUser: updatedAuthUser } =
+          await updateProfileDisplayName(authUser, newName);
+        const next = students.map((s) =>
+          s.student_id === updatedStudent.student_id ? { ...updatedStudent, name: newName } : s
+        );
+        setStudents(next);
+        saveStudents(next, { ...updatedStudent, name: newName });
+        syncProfileIdentityIntoState(updatedProfile, updatedAuthUser);
+        notify(`Name updated to "${newName}" across your profile and account.`);
+        return updatedProfile;
+      } catch (err) {
+        if (err?.code === 'PROFILE_DELETED') {
+          await forceSignOutDeletedProfile(err.message);
+        }
+        notify(err?.message || 'Unable to sync name to your Supabase profile.');
+        throw err;
+      }
+    }
+
     const next = students.map((s) =>
       s.student_id === updatedStudent.student_id ? updatedStudent : s
     );
     setStudents(next);
     saveStudents(next, updatedStudent);
-
-    const newName = String(updatedStudent.name || '').trim();
-    const prevName = String(prevStudent?.name || '').trim();
-    if (authUser && newName.length >= 2 && newName !== prevName) {
-      try {
-        const { profile: updatedProfile, authUser: updatedAuthUser } =
-          await updateProfileDisplayName(authUser, newName);
-        syncProfileIdentityIntoState(updatedProfile, updatedAuthUser);
-        notify(`Name updated to "${newName}" across your profile and account.`);
-        return;
-      } catch (err) {
-        if (err?.code === 'PROFILE_DELETED') {
-          await forceSignOutDeletedProfile();
-          return;
-        }
-        notify(err?.message || 'Unable to sync name to your Supabase profile.');
-        return;
-      }
-    }
     notify('Student profile, skills, and eligibility updated.');
   };
 
@@ -1597,7 +1618,7 @@ export default function App() {
             <div className="flex items-center gap-2 text-[var(--text-secondary)]">
               <Info className="h-3.5 w-3.5 text-[var(--accent-text)]" />
               <span>
-                Signed in as <strong className="text-[var(--text-main)]">{session.name}</strong> ({session.role})
+                Signed in as <strong className="text-[var(--text-main)]">{authoritativeDisplayName || session.name}</strong> ({session.role})
               </span>
             </div>
             <button

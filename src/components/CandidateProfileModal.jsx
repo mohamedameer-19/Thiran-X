@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Briefcase,
@@ -68,9 +68,12 @@ export default function CandidateProfileModal({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [error, setError] = useState(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (justOpened) {
       const currentName = getDisplayNameFromUser(authUser, profile);
       setTab(initialTab);
       setFullName(currentName);
@@ -86,6 +89,15 @@ export default function CandidateProfileModal({
       setError(null);
     }
   }, [open, initialTab, profile, authUser]);
+
+  useEffect(() => {
+    if (open && !editingHeaderName && !saving && !savingHeaderName) {
+      const currentName = getDisplayNameFromUser(authUser, profile);
+      if (currentName) {
+        setHeaderNameDraft(currentName);
+      }
+    }
+  }, [open, profile, authUser, editingHeaderName, saving, savingHeaderName]);
 
   const activeOpportunities = useMemo(
     () => opportunities.filter((o) => isOpportunityEligibleForDisplay(o).visible),
