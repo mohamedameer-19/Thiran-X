@@ -14,8 +14,14 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|favicon\\.ico).*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/sync-jobs",
+      "schedule": "30 2 * * *"
     }
   ]
 }
