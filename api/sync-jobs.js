@@ -139,7 +139,6 @@ export default async function handler(req, res) {
               name: companyName,
               is_verified: false,
               verification_status: 'Pending',
-              trust_score: 65,
             })
             .select('id')
             .single();
